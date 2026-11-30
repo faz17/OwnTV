@@ -29,6 +29,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           path: OwnTV
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Checkout matching Core fork branch
@@ -101,9 +102,13 @@ jobs:
           chmod +x ./gradlew
           # Above the first stable v6.0.0 code (300000 + run number).
           # Otherwise Android refuses to install this preview over the existing Fire TV APK.
-          echo "VERSION_CODE=$((400000 + ${GITHUB_RUN_NUMBER}))" >> "$GITHUB_ENV"
-          export VERSION_CODE=$((400000 + ${GITHUB_RUN_NUMBER}))
-          export VERSION_NAME="6.0.1-preview.${GITHUB_RUN_NUMBER}"
+          VERSION_CODE=$((400000 + ${GITHUB_RUN_NUMBER}))
+          VERSION_NAME="6.0.1-preview.${GITHUB_RUN_NUMBER}"
+          RELEASE_TAG="v${VERSION_NAME}"
+          echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
+          echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
+          echo "RELEASE_TAG=$RELEASE_TAG" >> "$GITHUB_ENV"
+          export VERSION_CODE VERSION_NAME
           set -o pipefail
           ./gradlew :app:assembleStandardDebug "-Powntv.corePath=$CORE_DIR" --stacktrace --no-daemon 2>&1 | tee tv-build.log
 
@@ -122,7 +127,43 @@ jobs:
           set -euo pipefail
           mkdir -p dist
           APK=$(find OwnTV/app/build/outputs/apk/standard/debug -name '*.apk' -type f | head -n 1)
-          cp "$APK" dist/OwnTV-Dispatcharr-FireTV.apk
+          cp "$APK" "dist/OwnTV-Dispatcharr-FireTV-${VERSION_NAME}.apk"
+
+      - name: Prepare versioned release changelog
+        if: github.event_name == 'push' && env.TV_SIGNING_READY == 'true'
+        working-directory: OwnTV
+        env:
+          VERSION_NAME: ${{ env.VERSION_NAME }}
+        run: |
+          set -euo pipefail
+          PREVIOUS_TAG=$(git tag --list 'v6.0.1-preview.*' --sort=-version:refname | head -n 1)
+          if [ -z "$PREVIOUS_TAG" ]; then
+            PREVIOUS_TAG="v6.0.0"
+          fi
+          if git rev-parse --verify "${PREVIOUS_TAG}^{commit}" >/dev/null 2>&1; then
+            CHANGES=$(git log --no-merges --pretty=format:'- %s (%h)' "${PREVIOUS_TAG}..${GITHUB_SHA}" || true)
+          else
+            CHANGES=$(git log --no-merges -12 --pretty=format:'- %s (%h)' "$GITHUB_SHA")
+          fi
+          if [ -z "$CHANGES" ]; then
+            CHANGES="- No source commits since the previous preview."
+          fi
+          mkdir -p ../dist
+          {
+            echo "# OwnTV Fire TV ${VERSION_NAME}"
+            echo
+            echo "- Build: #${GITHUB_RUN_NUMBER}"
+            echo "- Commit: ${GITHUB_SHA}"
+            echo "- Previous preview: ${PREVIOUS_TAG}"
+            echo
+            echo "## Changes"
+            printf '%s\\n' "$CHANGES"
+            echo
+            echo "## Installation"
+            echo "- Download the versioned APK asset below using Downloader on Fire TV."
+            echo "- Install over the existing app; do not uninstall it."
+            echo "- The APK is signed with the repository's permanent certificate."
+          } > ../dist/release-notes.md
 
       # Preserve the signed installer even if publishing a GitHub Release fails.
       # The Actions artifact is a ZIP, not a direct Downloader URL.
@@ -130,13 +171,13 @@ jobs:
         if: github.event_name == 'push' && env.TV_SIGNING_READY == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: OwnTV-Dispatcharr-FireTV-signed
-          path: dist/OwnTV-Dispatcharr-FireTV.apk
+          name: OwnTV-Dispatcharr-FireTV-signed-${{ env.VERSION_NAME }}
+          path: dist/OwnTV-Dispatcharr-FireTV-${{ env.VERSION_NAME }}.apk
           if-no-files-found: error
           retention-days: 30
 
-      # The first stable fork release is immutable; later pushes continue to
-      # update only the preview release, not replace an installed version.
+      # The first stable fork release is immutable. Every signed preview build
+      # below receives its own versioned tag and changelog; old installers remain available.
       - name: Check initial fork release
         if: github.event_name == 'push' && env.TV_SIGNING_READY == 'true'
         id: first_release
@@ -190,21 +231,18 @@ jobs:
             Installation requires the same permanent signing certificate for in-place upgrades.
             Download the APK directly from the Assets section using Downloader on Fire TV.
 
-      - name: Publish Fire TV preview release for Downloader
+      - name: Publish versioned Fire TV preview release for Downloader
         if: github.event_name == 'push' && env.TV_SIGNING_READY == 'true'
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: dispatcharr-tv-preview
+          tag_name: ${{ env.RELEASE_TAG }}
           target_commitish: ${{ github.sha }}
-          name: OwnTV Android TV - Dispatcharr preview
+          name: OwnTV Fire TV ${{ env.VERSION_NAME }}
           prerelease: true
           make_latest: false
-          files: dist/OwnTV-Dispatcharr-FireTV.apk
-          overwrite_files: true
-          body: |
-            Experimental Android TV / Fire Stick build from feature/dispatcharr-source-switch.
-            Signed with the repository's permanent certificate. The asset can be downloaded
-            directly on Fire TV using Downloader.
+          files: dist/OwnTV-Dispatcharr-FireTV-${{ env.VERSION_NAME }}.apk
+          body_path: dist/release-notes.md
+          fail_on_unmatched_files: true
 
       - name: Upload experimental APK
         uses: actions/upload-artifact@v4
