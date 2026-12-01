@@ -131,6 +131,13 @@ class OwnTVApp : Application(), SingletonImageLoader.Factory, androidx.work.Conf
             androidContext(this@OwnTVApp)
             modules(coreModule, appModule, databaseModule, dataModule, playerModule)
         }
+        // Register encrypted backup support before any local sync starts.
+        val dispatcharrStore = tv.own.owntv.features.settings.DispatcharrConnectionStore.get(this)
+        org.koin.core.context.GlobalContext.get().get<tv.own.owntv.core.backup.BackupManager>()
+            .registerSupplementarySecret(object : tv.own.owntv.core.backup.BackupManager.SupplementarySecret {
+                override fun export(): String? = dispatcharrStore.exportBackupJson()
+                override fun restore(value: String) = dispatcharrStore.restoreBackupJson(value)
+            })
         Perf.stamp("koin-started")
         // A chosen icon colour ("Later", the first-run pick, a restore) reaches the launcher when the app
         // is next in the background, never while it is on screen.
