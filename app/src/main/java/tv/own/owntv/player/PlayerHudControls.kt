@@ -89,6 +89,8 @@ internal fun mmss(sec: Int): String = tv.own.owntv.ui.components.formatTimestamp
 
 // ---------------- Buttons ----------------
 
+internal val LocalHudMoveAction = androidx.compose.runtime.staticCompositionLocalOf<(() -> Unit)?> { null }
+
 /** Focus on the player's chrome: the accent that reads over video, ringed in [ring]. */
 @Composable
 internal fun hudFocus(ring: Color) = tv.own.owntv.ui.theme.StageAccent(hudAccent, hudOnAccent, ring)
@@ -223,6 +225,7 @@ internal fun GoLivePill(enabled: Boolean, onClick: () -> Unit) {
     if (!enabled) return
     StageSurface(
         onClick = onClick,
+        onLongClick = LocalHudMoveAction.current,
         radius = 12.dp,
         modifier = Modifier.width(GO_LIVE_SLOT_DP.dp).heightIn(min = 44.dp),
         focusStyle = StageFocus.FILLED,
@@ -283,6 +286,7 @@ private const val TOOL_LABEL_MAX_DP = 132
 internal fun SpeedButton(label: String, active: Boolean, toolLabel: String, onClick: () -> Unit) {
     StageSurface(
         onClick = onClick,
+        onLongClick = LocalHudMoveAction.current,
         radius = 12.dp,
         modifier = Modifier.heightIn(min = tv.own.owntv.ui.theme.LocalTvReadabilityProfile.current.controlDp.dp),
         // Focus as light: the accent rim, a wash of it and a soft glow, all from the accent that reads over video.
@@ -314,6 +318,7 @@ internal fun formatSpeed(speed: Double): String = if (speed == 1.0) {
 internal fun EngineToggle(label: String, active: Boolean, toolLabel: String, onClick: () -> Unit) {
     StageSurface(
         onClick = onClick,
+        onLongClick = LocalHudMoveAction.current,
         radius = 12.dp,
         modifier = Modifier.heightIn(min = tv.own.owntv.ui.theme.LocalTvReadabilityProfile.current.controlDp.dp),
         // Focus as light: the accent rim, a wash of it and a soft glow, all from the accent that reads over video.
@@ -350,7 +355,7 @@ internal fun CtrlButton(
 ) {
     StageSurface(
         onClick = onClick,
-        onLongClick = onLongClick,
+        onLongClick = LocalHudMoveAction.current ?: onLongClick,
         radius = 12.dp,
         modifier = modifier.widthIn(min = 44.dp, max = 86.dp)
             .heightIn(min = tv.own.owntv.ui.theme.LocalTvReadabilityProfile.current.controlDp.dp),

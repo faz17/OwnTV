@@ -11,6 +11,18 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -393,6 +405,7 @@ internal fun BottomBar(
     onOtherChannels: (() -> Unit)? = null, otherChannelsCount: Int = 0,
     hasSources: Boolean = false,
     sourcesFocus: FocusRequester? = null,
+    onReorderingChanged: (Boolean) -> Unit = {},
     onOpenDialog: (HudDialog) -> Unit, onPip: (() -> Unit)?, onAudioMode: (() -> Unit)?,
     onMultiview: (() -> Unit)? = null, onRecordThis: (() -> Unit)? = null, recordingThis: Boolean = false,
     /** Given to whichever timeline is drawn, so Left/Right with the controls hidden can land on it. */
@@ -439,19 +452,89 @@ internal fun BottomBar(
                 Spacer(Modifier.height(10.dp))
             }
         }
-        // Band B — the tools. Each cluster hugs its own screen edge and the gap between them is the
-        // slack a focused button expands into, so growth is always toward the centre: the left cluster
-        // pushes only the buttons to its right, the right cluster only those to its left. Walk either
-        // cluster outward-in and nothing you have already passed ever moves.
-        val mediaCluster: @Composable () -> Unit = {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
-                // The ORDER comes from core's canonical list, not from the order these lines
-                // happen to be written in. Each control keeps its own composable and its own
-                // condition; only the sequence is shared, which is what makes this bar and the
-                // phone's read alike. The `when` is exhaustive, so a control added to the shared
-                // list cannot be silently missing here.
-                PlayerControl.clusterFor(tv = true, cluster = ControlCluster.MEDIA).forEach { control ->
-                    when (control) {
+        val settings = org.koin.compose.koinInject<tv.own.owntv.core.settings.SettingsRepository>()
+        val savedOrder by settings.tvPlayerControlOrder.collectAsStateWithLifecycle(PlayerControl.orderFor(tv = true))
+        val scope = rememberCoroutineScope()
+        var draft by remember { mutableStateOf<List<PlayerControl>?>(null) }
+        var moving by remember { mutableStateOf<PlayerControl?>(null) }
+        val qualities by player.videoQualities.collectAsStateWithLifecycle()
+        val order = draft ?: savedOrder
+        val visible = order.filter { control ->
+            when (control) {
+                PlayerControl.GO_LIVE -> onGoToLive != null && onScrubLive != null && (timeshiftOffsetSec ?: 0) > 1
+                PlayerControl.FAVOURITE -> onToggleFavorite != null
+                PlayerControl.CATCH_UP -> onOpenJumpBack != null
+                PlayerControl.PREVIOUS_CHANNEL -> onPreviousChannel != null
+                PlayerControl.OTHER_CHANNELS -> onOtherChannels != null
+                PlayerControl.SOURCES -> hasSources
+                PlayerControl.ENGINE -> onToggleCompatMode != null || onToggleVodEngine != null
+                PlayerControl.QUALITY -> qualities.isNotEmpty()
+                PlayerControl.MINI_PLAYER -> onPip != null
+                PlayerControl.AUDIO_ONLY -> onAudioMode != null
+                PlayerControl.MULTIVIEW -> onMultiview != null
+                PlayerControl.RECORD -> onRecordThis != null
+                PlayerControl.INFO -> onInfo != null
+                PlayerControl.REPORT -> infoOn && onReport != null
+                PlayerControl.MATCH, PlayerControl.BRIGHTNESS, PlayerControl.CHANNEL_LIST -> false
+                else -> true
+            }
+        }
+        val rowSize = (visible.size + 1) / 2
+        val focus = remember { PlayerControl.entries.associateWith { FocusRequester() } }
+        fun finishMove(save: Boolean) {
+            val result = draft
+            if (save && result != null) scope.launch { settings.setTvPlayerControlOrder(result) }
+            moving = null
+            draft = null
+            onReorderingChanged(false)
+        }
+        BackHandler(enabled = moving != null) { finishMove(false) }
+        DisposableEffect(Unit) { onDispose { onReorderingChanged(false) } }
+        LaunchedEffect(moving, draft) {
+            val item = moving ?: return@LaunchedEffect
+            withFrameNanos { }
+            runCatching { focus.getValue(item).requestFocus() }
+        }
+        if (moving != null) Text(stringResource(R.string.tv_hud_reorder),
+            style = tv.own.owntv.ui.theme.stageText(18, 600), color = hudAccent)
+        Column(Modifier.fillMaxWidth().focusGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (rowSize > 0) visible.chunked(rowSize).forEach { row ->
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
+                    row.forEach { control ->
+                        key(control) {
+                            Box(Modifier.focusRequester(focus.getValue(control))
+                                .onPreviewKeyEvent { e ->
+                                    if (moving != control) return@onPreviewKeyEvent false
+                                    if (isPlayerOkKey(e.key)) {
+                                        if (e.type == KeyEventType.KeyUp) finishMove(true)
+                                        return@onPreviewKeyEvent true
+                                    }
+                                    val index = visible.indexOf(control)
+                                    val target = when (e.key) {
+                                        Key.DirectionLeft -> index - 1
+                                        Key.DirectionRight -> index + 1
+                                        Key.DirectionUp -> index - rowSize
+                                        Key.DirectionDown -> index + rowSize
+                                        else -> return@onPreviewKeyEvent false
+                                    }
+                                    if (e.type == KeyEventType.KeyDown && target in visible.indices) {
+                                        val list = order.toMutableList()
+                                        val from = list.indexOf(control)
+                                        val to = list.indexOf(visible[target])
+                                        list[from] = visible[target]
+                                        list[to] = control
+                                        draft = list
+                                    }
+                                    true
+                                }) {
+                                CompositionLocalProvider(LocalHudMoveAction provides {
+                                    if (moving == null) {
+                                        draft = savedOrder
+                                        moving = control
+                                        onReorderingChanged(true)
+                                    }
+                                }) {
+                                    when (control) {
                         // Go Live leads the media cluster, but only while there is actually a live
                         // edge to go back to: at the edge it is absent and the tools sit flush left,
                         // and falling behind inserts it and pushes them right. onGoToLive alone is
@@ -495,22 +578,7 @@ internal fun BottomBar(
                         PlayerControl.SOURCES -> if (hasSources) {
                             CtrlButton(OwnTVIcon.PLAYLIST, label = stringResource(R.string.player_tool_sources), modifier = if (sourcesFocus != null) Modifier.focusRequester(sourcesFocus) else Modifier) { onOpenDialog(HudDialog.SOURCES) }
                         }
-                        // Belongs to the tools cluster; `clusterFor` never hands them to this loop.
-                        PlayerControl.BRIGHTNESS, PlayerControl.CHANNEL_LIST, PlayerControl.ENGINE,
-                        PlayerControl.ASPECT, PlayerControl.QUALITY, PlayerControl.MINI_PLAYER, PlayerControl.AUDIO_ONLY,
-                        PlayerControl.MULTIVIEW, PlayerControl.RECORD, PlayerControl.SLEEP_TIMER,
-                        PlayerControl.INFO, PlayerControl.REPORT,
-                        -> Unit
-                    }
-                }
-            }
-        }
-        val toolsCluster: @Composable () -> Unit = {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
-                // The ORDER is core's, exactly as in the media cluster above. Each control
-                // keeps its own composable and condition; only the sequence is shared.
-                PlayerControl.clusterFor(tv = true, cluster = ControlCluster.TOOLS).forEach { control ->
-                    when (control) {
+
                         PlayerControl.ENGINE -> {
                             // Live "compatibility mode" (Live TV + channels opened from the Guide):
                             // pin this channel to mpv. The pill shows the active engine and flips on
@@ -539,7 +607,6 @@ internal fun BottomBar(
                             ) { player.setZoomModeByUser(ZoomMode.entries[(zoomMode.ordinal + 1) % ZoomMode.entries.size]) }
                         // Only when this stream offers several; tinted while a pick overrides Auto.
                         PlayerControl.QUALITY -> {
-                            val qualities by player.videoQualities.collectAsStateWithLifecycle()
                             val pick by player.videoQualityPick.collectAsStateWithLifecycle()
                             if (qualities.isNotEmpty()) {
                                 CtrlButton(OwnTVIcon.VIDEO, active = pick != null, label = stringResource(R.string.player_tool_quality)) { onOpenDialog(HudDialog.QUALITY) }
@@ -591,21 +658,15 @@ internal fun BottomBar(
                         PlayerControl.REPORT -> if (infoOn && onReport != null) {
                             CtrlButton(OwnTVIcon.SHARE, label = stringResource(R.string.player_tool_report)) { onReport() }
                         }
-                        // Belongs to the media cluster; `clusterFor` never hands them to this loop.
-                        PlayerControl.GO_LIVE, PlayerControl.VOLUME, PlayerControl.BRIGHTNESS,
-                        PlayerControl.SPEED, PlayerControl.SUBTITLES, PlayerControl.AUDIO,
-                        PlayerControl.FAVOURITE, PlayerControl.CATCH_UP, PlayerControl.PREVIOUS_CHANNEL,
-                        PlayerControl.OTHER_CHANNELS, PlayerControl.MATCH, PlayerControl.SOURCES, PlayerControl.CHANNEL_LIST,
-                        -> Unit
+
+                                        PlayerControl.BRIGHTNESS, PlayerControl.CHANNEL_LIST -> Unit
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
-        }
-        // Keep all controls and their existing visibility conditions. Each row uses the whole dock,
-        // with equal spacing and fixed-size labels so moving focus does not shift adjacent controls.
-        Column(Modifier.fillMaxWidth().focusGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            mediaCluster()
-            toolsCluster()
         }
     }
 }
