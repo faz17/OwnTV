@@ -91,6 +91,24 @@ jobs:
             echo "TV_SIGNING_READY=true" >> "$GITHUB_ENV"
           fi
 
+      # Publish the opt-in updater once as a stable upgrade; subsequent pushes remain previews.
+      - name: Select release channel and version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view v6.0.2 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            VERSION_NAME="6.0.3-preview.${GITHUB_RUN_NUMBER}"
+            RELEASE_IS_PREVIEW=true
+          else
+            VERSION_NAME="6.0.2"
+            RELEASE_IS_PREVIEW=false
+          fi
+          echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=$((400000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+          echo "RELEASE_TAG=v$VERSION_NAME" >> "$GITHUB_ENV"
+          echo "RELEASE_IS_PREVIEW=$RELEASE_IS_PREVIEW" >> "$GITHUB_ENV"
+
       - name: Compile Android TV debug APK against local Core
         working-directory: OwnTV
         env:
@@ -102,13 +120,6 @@ jobs:
           chmod +x ./gradlew
           # Above the first stable v6.0.0 code (300000 + run number).
           # Otherwise Android refuses to install this preview over the existing Fire TV APK.
-          VERSION_CODE=$((400000 + ${GITHUB_RUN_NUMBER}))
-          VERSION_NAME="6.0.1-preview.${GITHUB_RUN_NUMBER}"
-          RELEASE_TAG="v${VERSION_NAME}"
-          echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
-          echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
-          echo "RELEASE_TAG=$RELEASE_TAG" >> "$GITHUB_ENV"
-          export VERSION_CODE VERSION_NAME
           set -o pipefail
           ./gradlew :app:assembleStandardDebug "-Powntv.corePath=$CORE_DIR" --stacktrace --no-daemon 2>&1 | tee tv-build.log
 
@@ -231,15 +242,15 @@ jobs:
             Installation requires the same permanent signing certificate for in-place upgrades.
             Download the APK directly from the Assets section using Downloader on Fire TV.
 
-      - name: Publish versioned Fire TV preview release for Downloader
+      - name: Publish versioned Fire TV release for Downloader
         if: github.event_name == 'push' && env.TV_SIGNING_READY == 'true'
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ env.RELEASE_TAG }}
           target_commitish: ${{ github.sha }}
           name: OwnTV Fire TV ${{ env.VERSION_NAME }}
-          prerelease: true
-          make_latest: false
+          prerelease: ${{ env.RELEASE_IS_PREVIEW == 'true' }}
+          make_latest: ${{ env.RELEASE_IS_PREVIEW == 'false' }}
           files: dist/OwnTV-Dispatcharr-FireTV-${{ env.VERSION_NAME }}.apk
           body_path: dist/release-notes.md
           fail_on_unmatched_files: true

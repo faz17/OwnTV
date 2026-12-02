@@ -292,6 +292,7 @@ fun SettingsScreen(
     val surroundMode by settingsVm.surroundMode.collectAsStateWithLifecycle()
     val autoPlayNext by settingsVm.autoPlayNext.collectAsStateWithLifecycle()
     val updateCheckOnStart by settingsVm.updateCheckOnStart.collectAsStateWithLifecycle()
+    val includePrereleases by settingsVm.updateIncludePrereleases.collectAsStateWithLifecycle()
     val channelNumbers by settingsVm.directTune.collectAsStateWithLifecycle()
     val quickPinned by settingsVm.quickPinnedKeys.collectAsStateWithLifecycle()
     val catchupTz by settingsVm.catchupTimezone.collectAsStateWithLifecycle()
@@ -785,6 +786,13 @@ fun SettingsScreen(
             onClick = { settingsVm.setUpdateCheckOnStart(!updateCheckOnStart) },
         ),
         RootRow(
+            "update_prereleases", TileTone.SECONDARY, OwnTVIcon.REFRESH,
+            title = stringResource(R.string.settings_update_prereleases), desc = stringResource(R.string.settings_update_prereleases_description),
+            chip = stringResource(if (includePrereleases) R.string.common_on else R.string.common_off),
+            chipTone = if (includePrereleases) TileTone.PRIMARY else TileTone.SECONDARY,
+            onClick = { settingsVm.setUpdateIncludePrereleases(!includePrereleases) },
+        ),
+        RootRow(
             tabRowKey(SettingsTab.NETWORK), TileTone.SECONDARY, OwnTVIcon.NETWORK,
             heading = stringResource(R.string.settings_group_network),
             title = stringResource(R.string.common_proxy), desc = stringResource(R.string.settings_proxy_description),
@@ -1079,6 +1087,8 @@ fun SettingsScreen(
                 chip = "v${tv.own.owntv.BuildConfig.VERSION_NAME}") { saveScroll(); dialogReturn = searchFieldFocus; showUpdate = true },
             SettingsSearchEntry(stringResource(R.string.settings_group_app), stringResource(R.string.settings_update_startup), stringResource(R.string.settings_search_keywords_update_auto), OwnTVIcon.REFRESH, TileTone.SECONDARY,
                 chip = if (updateCheckOnStart) stringResource(R.string.common_on) else stringResource(R.string.common_off), chipTone = if (updateCheckOnStart) TileTone.PRIMARY else TileTone.SECONDARY, showChevron = false) { settingsVm.setUpdateCheckOnStart(!updateCheckOnStart) },
+            SettingsSearchEntry(stringResource(R.string.settings_group_app), stringResource(R.string.settings_update_prereleases), stringResource(R.string.settings_search_keywords_updates), OwnTVIcon.REFRESH, TileTone.SECONDARY,
+                chip = stringResource(if (includePrereleases) R.string.common_on else R.string.common_off), chipTone = if (includePrereleases) TileTone.PRIMARY else TileTone.SECONDARY, showChevron = false) { settingsVm.setUpdateIncludePrereleases(!includePrereleases) },
             SettingsSearchEntry(stringResource(R.string.settings_group_app), stringResource(R.string.settings_quick_check_update), stringResource(R.string.settings_search_keywords_update_auto), OwnTVIcon.REFRESH, TileTone.SECONDARY,
                 chip = if (updateCheckOnStart) stringResource(R.string.common_on) else stringResource(R.string.common_off), chipTone = if (updateCheckOnStart) TileTone.PRIMARY else TileTone.SECONDARY, showChevron = false) { settingsVm.setUpdateCheckOnStart(!updateCheckOnStart) },
         )

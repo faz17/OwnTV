@@ -1490,3 +1490,4 @@
 2	preference-key	app/src/main/java/tv/own/owntv/features/recordings/DispatcharrTvRecordingsScreen.kt	grid
 1	preference-key	app/src/main/java/tv/own/owntv/MainActivity.kt	owntv_tv_readability
 2	preference-key	app/src/main/java/tv/own/owntv/MainActivity.kt	profile
+1	technical	app/src/main/java/tv/own/owntv/features/shell/components/SettingsScreen.kt	update_prereleases

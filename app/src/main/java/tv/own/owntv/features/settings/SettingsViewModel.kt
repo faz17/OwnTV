@@ -587,6 +587,10 @@ class SettingsViewModel(
         settings.updateCheckOnStart.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
     fun setUpdateCheckOnStart(enabled: Boolean) { viewModelScope.launch { settings.setUpdateCheckOnStart(enabled) } }
 
+    val updateIncludePrereleases: StateFlow<Boolean> =
+        settings.updateIncludePrereleases.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+    fun setUpdateIncludePrereleases(enabled: Boolean) { viewModelScope.launch { settings.setUpdateIncludePrereleases(enabled) } }
+
     /** The Settings rows pinned to the Quick group, in display order. */
     val quickPinnedKeys: StateFlow<List<String>> =
         settings.quickPinnedKeys.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
