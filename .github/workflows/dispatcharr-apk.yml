@@ -290,18 +290,14 @@ jobs:
               if not p.exists():
                   continue
               lines = p.read_text(errors="replace").splitlines()
-              for pattern in [r"^\\s*e: ", r"^\\s*error: ", r"UNCLASSIFIED|STALE CLASSIFICATION", r"^\\s*.* > .* FAILED", r"^\\s*> Task .*FAILED", r"^\\s*Execution failed for task", r"^\\s*> Could not", r"^\\s*Could not"]:
+              for pattern in [r"^\s*e: ", r"^\s*error: ", r"UNCLASSIFIED|STALE CLASSIFICATION", r"^\s*.* > .* FAILED", r"^\s*> Task .*FAILED", r"^\s*Execution failed for task", r"^\s*> Could not", r"^\s*Could not"]:
                   for line in lines:
                       if re.search(pattern, line):
-                          print(re.sub(r"file://[^ ]*/(src/[^ ]+)", r"\\1", line).strip())
+                          print(re.sub(r"file://[^ ]*/(src/[^ ]+)", r"\1", line).strip())
                           raise SystemExit
               for i, line in enumerate(lines):
                   if "What went wrong:" in line:
                       print(" ".join(lines[i+1:i+3]).strip())
-                      raise SystemExit
-              for line in reversed(lines):
-                  if line.strip():
-                      print(line.strip())
                       raise SystemExit
           PY
           )
