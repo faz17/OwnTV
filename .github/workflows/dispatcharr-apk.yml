@@ -273,17 +273,39 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          ERROR=""
-          for file in OwnTV_Core/core-test.log OwnTV/tv-build.log; do
-            if [ -f "$file" ]; then
-              ERROR=$(grep -E -m 1 '^e: |^error: |^> Task .*FAILED|^Execution failed for task|Unresolved reference|^> Could not|^Could not' "$file" || true)
-              if [ -z "$ERROR" ]; then
-                ERROR=$(grep -A 2 -m 1 '^\* What went wrong:' "$file" | tail -n 1 || true)
-              fi
-              if [ -n "$ERROR" ]; then break; fi
-            fi
-          done
-          ERROR="${ERROR:-TV build failed (see Actions report)}"
+          ERROR=$(python3 - <<'PY'
+          import re
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          for p in Path("OwnTV_Core").glob("*/build/test-results/testDebugUnitTest/TEST-*.xml"):
+              try:
+                  root = ET.parse(p).getroot()
+              except (OSError, ET.ParseError):
+                  continue
+              for case in root.iter("testcase"):
+                  if case.find("failure") is not None or case.find("error") is not None:
+                      print(case.get("classname", "").split(".")[-1] + "." + case.get("name", "") + " FAILED")
+                      raise SystemExit
+          for p in [Path("OwnTV_Core/core-test.log"), Path("OwnTV/tv-build.log")]:
+              if not p.exists():
+                  continue
+              lines = p.read_text(errors="replace").splitlines()
+              for pattern in [r"^\\s*e: ", r"^\\s*error: ", r"UNCLASSIFIED|STALE CLASSIFICATION", r"^\\s*.* > .* FAILED", r"^\\s*> Task .*FAILED", r"^\\s*Execution failed for task", r"^\\s*> Could not", r"^\\s*Could not"]:
+                  for line in lines:
+                      if re.search(pattern, line):
+                          print(re.sub(r"file://[^ ]*/(src/[^ ]+)", r"\\1", line).strip())
+                          raise SystemExit
+              for i, line in enumerate(lines):
+                  if "What went wrong:" in line:
+                      print(" ".join(lines[i+1:i+3]).strip())
+                      raise SystemExit
+              for line in reversed(lines):
+                  if line.strip():
+                      print(line.strip())
+                      raise SystemExit
+          PY
+          )
+          ERROR="${ERROR:-TV build failed before Gradle log was written}"
           ERROR="${ERROR:0:130}"
           gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" \
             -f state=failure -f context=diagnostics/owntv-tv-build -f description="$ERROR"
