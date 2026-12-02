@@ -127,12 +127,16 @@ fun MoreScreen(
     val preferences = org.koin.compose.koinInject<tv.own.owntv.core.settings.SettingsRepository>()
     val hideSeconds by preferences.tvMoreHideSeconds.collectAsStateWithLifecycle(0)
     var sheetHidden by remember { mutableStateOf(false) }
+    var revealedByBack by remember { mutableStateOf(false) }
+    var sheetTimer by remember { mutableIntStateOf(0) }
     var pageEntry by remember { mutableStateOf<(() -> Boolean)?>(null) }
     var pageFocused by remember { mutableStateOf(false) }
     val enterPage: () -> Boolean = { pageEntry?.invoke() ?: runCatching { pageTarget.requestFocus() }.getOrDefault(false) }
     val focusScope = androidx.compose.runtime.rememberCoroutineScope()
     val backToSheet: () -> Unit = {
         sheetHidden = false
+        revealedByBack = true
+        sheetTimer++
         focusScope.launch {
             withFrameNanos { }
             runCatching { itemFocus.getValue(selected).requestFocus() }
@@ -174,12 +178,17 @@ fun MoreScreen(
         onRestored()
     }
     // Composed before the page, so a page's own Back (a step popup, a dialog) still wins over it.
-    LaunchedEffect(pageFocused, selected, hideSeconds) {
-        if (!pageFocused || selected != MoreItem.SETTINGS || hideSeconds == 0) {
+    LaunchedEffect(pageFocused, selected, hideSeconds, revealedByBack, sheetTimer) {
+        if (selected != MoreItem.SETTINGS || hideSeconds == 0) {
             sheetHidden = false
-        } else {
+            revealedByBack = false
+        } else if (pageFocused || revealedByBack) {
             kotlinx.coroutines.delay(hideSeconds * 1000L)
+            if (!pageFocused) {
+                if (!runCatching { quickTarget.requestFocus() }.getOrDefault(false) && !enterPage()) return@LaunchedEffect
+            }
             sheetHidden = true
+            revealedByBack = false
         }
     }
     BackHandler(enabled = pageFocused || sheetHidden) { backToSheet() }
@@ -206,6 +215,7 @@ fun MoreScreen(
                 // ◀ back from the page lands on the item that page belongs to.
                 .focusProperties { onEnter = { runCatching { itemFocus.getValue(selected).requestFocus() } } }
                 .onPreviewKeyEvent { e ->
+                    if (e.type == KeyEventType.KeyDown && revealedByBack) sheetTimer++
                     e.type == KeyEventType.KeyDown && e.key == Key.DirectionRight && enterPage()
                 }
                 .focusGroup(),

@@ -221,13 +221,18 @@ fun StageRail(
         ((railWidth.value - capsuleWidth) / (namesWidth - capsuleWidth).coerceAtLeast(1.mpx) * 2f - 1f).coerceIn(0f, 1f)
     }
 
-    Box(modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier.fillMaxSize()) {
         if (state == RailState.OPEN && open) {
             Box(Modifier.fillMaxSize().background(StageColors.Scrim))
         }
         if (state == RailState.HIDDEN) RailEdgeGlow(Modifier.align(Alignment.CenterStart))
 
         val edge = if (shown) 24.mpx else 28.mpx
+        val rowCount = (items.size + if (nowPlaying != null) 1 else 0).coerceAtLeast(1)
+        val chrome = (if (nowPlaying != null) 226 else 202).mpx
+        val fullRow = ((maxHeight - chrome - (6 * rowCount).mpx) / rowCount).coerceAtLeast(42.mpx)
+        val iconLimit = if (shown) 64.mpx else 62.mpx
+        val fullIcon = (fullRow * 0.76f).coerceIn(34.mpx, iconLimit)
         Column(
             modifier = Modifier
                 .align(Alignment.CenterStart)
@@ -309,7 +314,8 @@ fun StageRail(
                     open = shown,
                     namesAlpha = namesAlpha,
                     labelOverflow = labelOverflow,
-                    iconMpx = if (full) 38 else if (size >= NavSize.WIDE) 34 else 27,
+                    iconSize = if (full) fullIcon else if (size >= NavSize.WIDE) 34.mpx else 27.mpx,
+                    rowHeight = if (full) fullRow else 58.mpx,
                     active = false,
                     accentIcon = true,
                     onClick = onNowPlaying,
@@ -325,7 +331,8 @@ fun StageRail(
                     open = shown,
                     namesAlpha = namesAlpha,
                     labelOverflow = labelOverflow,
-                    iconMpx = if (full) 38 else if (size >= NavSize.WIDE) 34 else 27,
+                    iconSize = if (full) fullIcon else if (size >= NavSize.WIDE) 34.mpx else 27.mpx,
+                    rowHeight = if (full) fullRow else 58.mpx,
                     active = section == selected ||
                         (section == MainSection.MORE && selected == MainSection.SETTINGS),
                     onClick = { onSelect(section) },
@@ -420,7 +427,8 @@ private fun RailItem(
     modifier: Modifier = Modifier,
     accentIcon: Boolean = false,
     labelOverflow: TvNavLabelOverflow = TvNavLabelOverflow.ELLIPSIS,
-    iconMpx: Int = 27,
+    iconSize: Dp = 27.mpx,
+    rowHeight: Dp = 58.mpx,
 ) {
     val a = stageAccent
     val r = 20.mpx
@@ -429,7 +437,7 @@ private fun RailItem(
         radius = r,
         // At least 60, not exactly: with a large font size the name and its detail line need more, and a
         // fixed height cut the detail line off (#7.2).
-        modifier = modifier.then(if (open) Modifier.fillMaxWidth().heightIn(min = 58.mpx) else Modifier.size(58.mpx)),
+        modifier = modifier.then(if (open) Modifier.fillMaxWidth().heightIn(min = rowHeight) else Modifier.width(72.mpx).height(rowHeight)),
         idle = if (active) Modifier.background(a.accent.copy(alpha = 0.14f), RoundedCornerShape(r)) else Modifier,
         contentAlignment = if (open) Alignment.CenterStart else Alignment.Center,
     ) { focused ->
@@ -439,7 +447,7 @@ private fun RailItem(
             else -> StageColors.NavText
         }
         if (!open) {
-            OwnTVIcon(icon, iconTint, Modifier.size(iconMpx.mpx))
+            OwnTVIcon(icon, iconTint, Modifier.size(iconSize))
             if (active && !focused) RailActiveDot(Modifier.align(Alignment.CenterEnd).offset(x = 9.mpx))
             return@StageSurface
         }
@@ -448,7 +456,7 @@ private fun RailItem(
             horizontalArrangement = Arrangement.spacedBy(18.mpx),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            OwnTVIcon(icon, iconTint, Modifier.size(iconMpx.mpx))
+            OwnTVIcon(icon, iconTint, Modifier.size(iconSize))
             Column(Modifier.weight(1f).graphicsLayer { alpha = namesAlpha() }) {
                 RailLabel(label, if (focused) a.onAccent else if (active) a.accent else StageColors.Text, focused, labelOverflow)
                 if (detail != null) {

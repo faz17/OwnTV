@@ -74,6 +74,17 @@ fun NavigationSettingsPopup(
     val liveDelay by prefs.tvLiveFullscreenSeconds.collectAsStateWithLifecycle(0)
     val overflow by prefs.tvNavLabelOverflow.collectAsStateWithLifecycle(tv.own.owntv.core.settings.SettingsRepository.TvNavLabelOverflow.ELLIPSIS)
     val delays = listOf(0, 3, 5, 10, 15, 30)
+    var choice by remember { mutableStateOf<NavigationChoice?>(null) }
+    var returnFocus by remember { mutableStateOf<FocusRequester?>(null) }
+    val choiceFocus = remember { FocusRequester() }
+    val rowFocus = remember { List(8) { FocusRequester() } }
+    fun closeChoice() { choice = null }
+    fun <T> choose(title: String, values: List<T>, labels: List<String>, current: T, row: Int, apply: (T) -> Unit) {
+        returnFocus = rowFocus[row]
+        choice = NavigationChoice(title, labels, values.indexOf(current).coerceAtLeast(0)) { index ->
+            apply(values[index]); closeChoice()
+        }
+    }
     var recentlyMoved by remember { mutableStateOf<MainSection?>(null) }
     LaunchedEffect(recentlyMoved) {
         if (recentlyMoved != null) {
@@ -82,7 +93,13 @@ fun NavigationSettingsPopup(
         }
     }
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
-    BackHandler { onDismiss() }
+    BackHandler { if (choice != null) closeChoice() else onDismiss() }
+    LaunchedEffect(choice) {
+        androidx.compose.runtime.withFrameNanos { }
+        androidx.compose.runtime.withFrameNanos { }
+        if (choice != null) runCatching { choiceFocus.requestFocus() }
+        else returnFocus?.let { runCatching { it.requestFocus() }; returnFocus = null }
+    }
     val locale = LocalConfiguration.current.locales[0]
     val eyebrow = stringResource(
         R.string.settings_breadcrumb_eyebrow,
@@ -94,7 +111,15 @@ fun NavigationSettingsPopup(
         NavStyle.DOCKED to (R.string.settings_nav_docked to R.string.settings_nav_docked_desc),
     )
 
-    StagePopup(onDismiss = onDismiss, title = stringResource(R.string.settings_navigation), eyebrow = eyebrow) {
+    val picker = choice
+    StagePopup(onDismiss = { if (choice != null) closeChoice() else onDismiss() }, title = picker?.title ?: stringResource(R.string.settings_navigation), eyebrow = eyebrow) {
+        if (picker != null) {
+            picker.labels.forEachIndexed { index, label ->
+                StagePopupOption(title = label, onClick = { picker.apply(index) },
+                    modifier = if (index == picker.selected) Modifier.focusRequester(choiceFocus) else Modifier,
+                    leading = { focused -> StagePopupRadio(on = index == picker.selected, focused = focused) })
+            }
+        } else {
         styles.forEachIndexed { i, (value, text) ->
             StagePopupOption(
                 title = stringResource(text.first),
@@ -105,65 +130,58 @@ fun NavigationSettingsPopup(
             )
         }
         StagePopupDivider()
-        MenuLabelsOption(style, size, widen, onSize, onWiden)
-        StagePopupOption(
-            title = stringResource(R.string.settings_size),
-            subtitle = stringResource(R.string.settings_nav_size_desc),
-            value = stringResource(size.labelRes),
-            onClick = { onSize(NavSize.entries[(size.ordinal + 1) % NavSize.entries.size]) },
-            leading = { OwnTVIcon(OwnTVIcon.EXPAND, StageColors.Text, Modifier.size(21.mpx)) },
-        )
-        StagePopupOption(
-            title = stringResource(R.string.settings_nav_length),
-            subtitle = stringResource(R.string.settings_nav_length_desc),
-            value = stringResource(if (length == NavLength.FIT) R.string.settings_nav_length_fit else R.string.settings_nav_length_full),
-            onClick = { onLength(if (length == NavLength.FIT) NavLength.FULL else NavLength.FIT) },
-            leading = { OwnTVIcon(OwnTVIcon.SORT, StageColors.Text, Modifier.size(21.mpx)) },
-        )
-        // Docked + Compact: the size the rail opens to, over the content, while it has focus.
+        val labelChoices = MenuLabels.choicesFor(style)
+        val labelNames = labelChoices.map { stringResource(it.labelRes) }
+        val currentLabels = MenuLabels.of(style, size, widen)
+        val labelsTitle = stringResource(R.string.settings_nav_menu_labels)
+        StagePopupOption(title = labelsTitle, subtitle = stringResource(R.string.settings_nav_menu_labels_desc),
+            value = stringResource(currentLabels.labelRes), modifier = Modifier.focusRequester(rowFocus[0]),
+            onClick = { choose(labelsTitle, labelChoices, labelNames, currentLabels, 0) { picked ->
+                val rail = MenuLabels.apply(picked, style, size, widen)
+                onSize(rail.size); onWiden(rail.widen)
+            } })
+        val sizes = NavSize.entries
+        val sizeNames = sizes.map { stringResource(it.labelRes) }
+        val sizeTitle = stringResource(R.string.settings_size)
+        StagePopupOption(title = sizeTitle, subtitle = stringResource(R.string.settings_nav_size_desc),
+            value = stringResource(size.labelRes), modifier = Modifier.focusRequester(rowFocus[1]),
+            onClick = { choose(sizeTitle, sizes, sizeNames, size, 1, onSize) })
+        val lengths = listOf(NavLength.FIT, NavLength.FULL)
+        val lengthNames = listOf(stringResource(R.string.settings_nav_length_fit), stringResource(R.string.settings_nav_length_full))
+        val lengthTitle = stringResource(R.string.settings_nav_length)
+        StagePopupOption(title = lengthTitle, subtitle = stringResource(R.string.settings_nav_length_desc),
+            value = lengthNames[lengths.indexOf(length)], modifier = Modifier.focusRequester(rowFocus[2]),
+            onClick = { choose(lengthTitle, lengths, lengthNames, length, 2, onLength) })
         if (style == NavStyle.DOCKED && size == NavSize.COMPACT) {
             val widths = listOf(null, NavSize.NORMAL, NavSize.WIDE, NavSize.EXTRA_WIDE)
-            StagePopupOption(
-                title = stringResource(R.string.settings_nav_widen),
-                subtitle = stringResource(R.string.settings_nav_widen_desc),
-                value = widen?.let { stringResource(it.labelRes) } ?: stringResource(R.string.common_off),
-                onClick = { onWiden(widths[(widths.indexOf(widen) + 1) % widths.size]) },
-                leading = { OwnTVIcon(OwnTVIcon.EXPAND, StageColors.Text, Modifier.size(21.mpx)) },
-            )
+            val widthNames = widths.map { it?.let { value -> stringResource(value.labelRes) } ?: stringResource(R.string.common_off) }
+            val widthTitle = stringResource(R.string.settings_nav_widen)
+            StagePopupOption(title = widthTitle, subtitle = stringResource(R.string.settings_nav_widen_desc),
+                value = widthNames[widths.indexOf(widen).coerceAtLeast(0)], modifier = Modifier.focusRequester(rowFocus[3]),
+                onClick = { choose(widthTitle, widths, widthNames, widen, 3, onWiden) })
         }
-        StagePopupOption(
-            title = stringResource(R.string.tv_nav_label_overflow),
-            value = stringResource(when (overflow) {
-                tv.own.owntv.core.settings.SettingsRepository.TvNavLabelOverflow.ELLIPSIS -> R.string.tv_nav_overflow_ellipsis
-                tv.own.owntv.core.settings.SettingsRepository.TvNavLabelOverflow.SHRINK -> R.string.tv_nav_overflow_shrink
-                tv.own.owntv.core.settings.SettingsRepository.TvNavLabelOverflow.EXPAND -> R.string.tv_nav_overflow_expand
-                tv.own.owntv.core.settings.SettingsRepository.TvNavLabelOverflow.MARQUEE -> R.string.tv_nav_overflow_marquee
-            }),
-            onClick = {
-                val choices = tv.own.owntv.core.settings.SettingsRepository.TvNavLabelOverflow.entries
-                scope.launch { prefs.setTvNavLabelOverflow(choices[(overflow.ordinal + 1) % choices.size]) }
-            },
-        )
-        StagePopupOption(
-            title = stringResource(R.string.tv_more_hide),
-            subtitle = stringResource(R.string.tv_more_hide_desc),
-            value = if (moreDelay == 0) stringResource(R.string.common_off) else pluralStringResource(R.plurals.settings_nav_hide_after_seconds, moreDelay, moreDelay),
-            onClick = { scope.launch { prefs.setTvMoreHideSeconds(delays[(delays.indexOf(moreDelay) + 1) % delays.size]) } },
-        )
-        StagePopupOption(
-            title = stringResource(R.string.tv_live_auto_fullscreen),
-            subtitle = stringResource(R.string.tv_live_auto_fullscreen_desc),
-            value = if (liveDelay == 0) stringResource(R.string.common_off) else pluralStringResource(R.plurals.settings_nav_hide_after_seconds, liveDelay, liveDelay),
-            onClick = { scope.launch { prefs.setTvLiveFullscreenSeconds(delays[(delays.indexOf(liveDelay) + 1) % delays.size]) } },
-        )
+        val overflowChoices = tv.own.owntv.core.settings.SettingsRepository.TvNavLabelOverflow.entries
+        val overflowNames = listOf(stringResource(R.string.tv_nav_overflow_ellipsis), stringResource(R.string.tv_nav_overflow_shrink),
+            stringResource(R.string.tv_nav_overflow_expand), stringResource(R.string.tv_nav_overflow_marquee))
+        val overflowTitle = stringResource(R.string.tv_nav_label_overflow)
+        StagePopupOption(title = overflowTitle, value = overflowNames[overflow.ordinal], modifier = Modifier.focusRequester(rowFocus[4]),
+            onClick = { choose(overflowTitle, overflowChoices, overflowNames, overflow, 4) { scope.launch { prefs.setTvNavLabelOverflow(it) } } })
+        val delayNames = delays.map { if (it == 0) stringResource(R.string.common_off) else pluralStringResource(R.plurals.settings_nav_hide_after_seconds, it, it) }
+        val moreTitle = stringResource(R.string.tv_more_hide)
+        StagePopupOption(title = moreTitle, subtitle = stringResource(R.string.tv_more_hide_desc),
+            value = delayNames[delays.indexOf(moreDelay).coerceAtLeast(0)], modifier = Modifier.focusRequester(rowFocus[5]),
+            onClick = { choose(moreTitle, delays, delayNames, moreDelay, 5) { scope.launch { prefs.setTvMoreHideSeconds(it) } } })
+        val liveTitle = stringResource(R.string.tv_live_auto_fullscreen)
+        StagePopupOption(title = liveTitle, subtitle = stringResource(R.string.tv_live_auto_fullscreen_desc),
+            value = delayNames[delays.indexOf(liveDelay).coerceAtLeast(0)], modifier = Modifier.focusRequester(rowFocus[6]),
+            onClick = { choose(liveTitle, delays, delayNames, liveDelay, 6) { scope.launch { prefs.setTvLiveFullscreenSeconds(it) } } })
         val static = menuMode == NavMenuMode.STATIC
-        StagePopupOption(
-            title = stringResource(R.string.settings_nav_menu_items),
-            subtitle = stringResource(R.string.settings_nav_menu_items_desc),
-            value = stringResource(if (static) R.string.settings_static else R.string.settings_dynamic),
-            onClick = { onMenuMode(if (static) NavMenuMode.DYNAMIC else NavMenuMode.STATIC) },
-            leading = { OwnTVIcon(OwnTVIcon.GRID, StageColors.Text, Modifier.size(21.mpx)) },
-        )
+        val menuTitle = stringResource(R.string.settings_nav_menu_items)
+        val modes = listOf(NavMenuMode.DYNAMIC, NavMenuMode.STATIC)
+        val modeNames = listOf(stringResource(R.string.settings_dynamic), stringResource(R.string.settings_static))
+        StagePopupOption(title = menuTitle, subtitle = stringResource(R.string.settings_nav_menu_items_desc),
+            value = modeNames[modes.indexOf(menuMode)], modifier = Modifier.focusRequester(rowFocus[7]),
+            onClick = { choose(menuTitle, modes, modeNames, menuMode, 7, onMenuMode) })
         // A TV remote has no touch drag. The focused item lifts via StagePill;
         // after an arrow moves it, its card stays highlighted briefly.
         // Dynamic retains the developer's original content-based order.
@@ -231,8 +249,11 @@ fun NavigationSettingsPopup(
                 leading = { OwnTVIcon(OwnTVIcon.CLOCK, StageColors.Text, Modifier.size(21.mpx)) },
             )
         }
+        }
     }
 }
+
+private data class NavigationChoice(val title: String, val labels: List<String>, val selected: Int, val apply: (Int) -> Unit)
 
 private val MenuSections = listOf(
     MainSection.HOME to OwnTVIcon.HOME,
