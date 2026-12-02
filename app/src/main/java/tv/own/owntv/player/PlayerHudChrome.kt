@@ -392,6 +392,7 @@ internal fun BottomBar(
     onPreviousChannel: (() -> Unit)? = null,
     onOtherChannels: (() -> Unit)? = null, otherChannelsCount: Int = 0,
     hasSources: Boolean = false,
+    sourcesFocus: FocusRequester? = null,
     onOpenDialog: (HudDialog) -> Unit, onPip: (() -> Unit)?, onAudioMode: (() -> Unit)?,
     onMultiview: (() -> Unit)? = null, onRecordThis: (() -> Unit)? = null, recordingThis: Boolean = false,
     /** Given to whichever timeline is drawn, so Left/Right with the controls hidden can land on it. */
@@ -443,7 +444,7 @@ internal fun BottomBar(
         // pushes only the buttons to its right, the right cluster only those to its left. Walk either
         // cluster outward-in and nothing you have already passed ever moves.
         val mediaCluster: @Composable () -> Unit = {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
                 // The ORDER comes from core's canonical list, not from the order these lines
                 // happen to be written in. Each control keeps its own composable and its own
                 // condition; only the sequence is shared, which is what makes this bar and the
@@ -492,7 +493,7 @@ internal fun BottomBar(
                         // The same channel in another quality, category or playlist. Live only; the
                         // list is read when it opens.
                         PlayerControl.SOURCES -> if (hasSources) {
-                            CtrlButton(OwnTVIcon.PLAYLIST, label = stringResource(R.string.player_tool_sources)) { onOpenDialog(HudDialog.SOURCES) }
+                            CtrlButton(OwnTVIcon.PLAYLIST, label = stringResource(R.string.player_tool_sources), modifier = if (sourcesFocus != null) Modifier.focusRequester(sourcesFocus) else Modifier) { onOpenDialog(HudDialog.SOURCES) }
                         }
                         // Belongs to the tools cluster; `clusterFor` never hands them to this loop.
                         PlayerControl.BRIGHTNESS, PlayerControl.CHANNEL_LIST, PlayerControl.ENGINE,
@@ -505,7 +506,7 @@ internal fun BottomBar(
             }
         }
         val toolsCluster: @Composable () -> Unit = {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
                 // The ORDER is core's, exactly as in the media cluster above. Each control
                 // keeps its own composable and condition; only the sequence is shared.
                 PlayerControl.clusterFor(tv = true, cluster = ControlCluster.TOOLS).forEach { control ->
@@ -600,20 +601,11 @@ internal fun BottomBar(
                 }
             }
         }
-        // Keep every existing command and all of its shortcuts. Only the presentation
-        // changes: Comfort/Large use two rows of larger focusable controls.
-        if (tv.own.owntv.ui.theme.LocalTvReadabilityProfile.current ==
-            tv.own.owntv.ui.theme.TvReadabilityProfile.STANDARD) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().focusGroup()) {
-                mediaCluster()
-                Spacer(Modifier.weight(1f))
-                toolsCluster()
-            }
-        } else {
-            Column(Modifier.fillMaxWidth().focusGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                mediaCluster()
-                toolsCluster()
-            }
+        // Keep all controls and their existing visibility conditions. Each row uses the whole dock,
+        // with equal spacing and fixed-size labels so moving focus does not shift adjacent controls.
+        Column(Modifier.fillMaxWidth().focusGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            mediaCluster()
+            toolsCluster()
         }
     }
 }

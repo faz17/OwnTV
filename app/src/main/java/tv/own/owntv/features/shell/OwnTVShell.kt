@@ -251,6 +251,7 @@ fun OwnTVShell(
     // Home's trending search and the way back from a "Go to" go straight into it.
     var searchTakesFocus by remember { mutableStateOf(true) }
     var moreEntry by remember { mutableStateOf<(() -> Boolean)?>(null) }
+    var focusMoreSettings by remember { mutableStateOf(false) }
     var sportsEntry by remember { mutableStateOf<(() -> Boolean)?>(null) }
     // Home's Live sports row opens a match page through the same request the player's Match button uses.
     val sportsMatchRequests = koinInject<tv.own.owntv.features.sports.SportsPlayback>()
@@ -662,7 +663,7 @@ fun OwnTVShell(
         epgVm.focusPlayingOnLoad = selectedSection == MainSection.EPG ||
             (selectedSection == MainSection.LIVE_TV && liveVm.liveView.value == tv.own.owntv.core.settings.SettingsRepository.LiveView.GUIDE)
         restoreFocus = true
-        focusRail()
+        if (selectedSection != MainSection.LIVE_TV && selectedSection != MainSection.EPG) focusRail()
         Unit
     }
     SealedPlaybackEffect(shellVm, liveVm, movieVm, seriesVm, player, { currentMultiview }, exitPlayer)
@@ -986,8 +987,9 @@ fun OwnTVShell(
 
     BackHandler {
         when {
-            // Back from live TV docks the same engine and keeps sound playing.
-            playerMode == PlayerMode.FULLSCREEN && zapSource == MainSection.LIVE_TV && !catchupActive -> dockPlayer()
+            // Back from the live list or guide returns to its embedded preview. PiP is explicit.
+            playerMode == PlayerMode.FULLSCREEN && zapSource == MainSection.LIVE_TV && !catchupActive &&
+                selectedSection != MainSection.LIVE_TV && selectedSection != MainSection.EPG -> dockPlayer()
             playerMode == PlayerMode.FULLSCREEN -> exitPlayer()
             showAvatarPicker -> showAvatarPicker = false
             showPlaylistPicker -> showPlaylistPicker = false
@@ -1152,6 +1154,10 @@ fun OwnTVShell(
                   restoreTrendingSearchFocus = false
               }
               if (section == MainSection.SEARCH) searchTakesFocus = false
+              if (section == MainSection.MORE) {
+                  restoreFocus = false
+                  focusMoreSettings = true
+              }
               onSelectSection(section)
           }
           // Audio Mode: the now-playing bar — in the top bar left of the weather chip, or in the Stage
@@ -1265,6 +1271,8 @@ fun OwnTVShell(
                             onOpenSeries = { id -> seriesVm.openSeriesById(id); restoreFocus = true; onSelectSection(MainSection.SERIES) },
                             onChildFocused = { focusedLayer = ShellLayer.CONTENT },
                             onEntryHook = { moreEntry = it },
+                            focusSettingsOnEntry = focusMoreSettings,
+                            onSettingsFocused = { focusMoreSettings = false },
                             restoreFocus = restoreFocus,
                             onRestored = { restoreFocus = false },
                             modifier = Modifier
@@ -1796,7 +1804,7 @@ fun OwnTVShell(
                 }
                 PlayerHud(
                     player = if (liveOnExo) liveVm.previewEngine else mpvEngine, // HUD drives the active engine
-                    onBack = if (isTunedLive) dockPlayer else exitPlayer,
+                    onBack = if (isTunedLive && selectedSection != MainSection.LIVE_TV && selectedSection != MainSection.EPG) dockPlayer else exitPlayer,
                     onPip = dockPlayer, // PiP/dock works for live on either engine now
                     onAudioMode = toAudioMode,
                     // The channel-list overlay draws ABOVE the HUD; while it's open the HUD goes inert so

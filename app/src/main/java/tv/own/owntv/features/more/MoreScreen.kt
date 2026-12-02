@@ -104,6 +104,8 @@ fun MoreScreen(
     /** Back from Settings: land on the Settings page's first card instead of the rail. */
     restoreFocus: Boolean = false,
     onRestored: () -> Unit = {},
+    focusSettingsOnEntry: Boolean = false,
+    onSettingsFocused: () -> Unit = {},
     vm: MoreCountsViewModel = koinViewModel(),
     settingsVm: SettingsViewModel = koinViewModel(),
     pinVm: SettingsPinViewModel = koinViewModel(),
@@ -137,6 +139,18 @@ fun MoreScreen(
     DisposableEffect(onEntryHook) {
         onEntryHook?.invoke { runCatching { itemFocus.getValue(selected).requestFocus() }.getOrDefault(false) }
         onDispose { onEntryHook?.invoke(null) }
+    }
+    // An explicit OK on More enters the Settings row, not the sidebar or the page itself.
+    LaunchedEffect(focusSettingsOnEntry) {
+        if (!focusSettingsOnEntry) return@LaunchedEffect
+        if (chosen != MoreItem.SETTINGS) {
+            chosen = MoreItem.SETTINGS
+            pageEntry = null
+        }
+        withFrameNanos { }
+        withFrameNanos { }
+        runCatching { itemFocus.getValue(MoreItem.SETTINGS).requestFocus() }
+        onSettingsFocused()
     }
     LaunchedEffect(restoreFocus) {
         if (!restoreFocus) return@LaunchedEffect
