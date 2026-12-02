@@ -254,7 +254,6 @@ fun OwnTVShell(
     var focusMoreSettings by remember { mutableStateOf(false) }
     var moreFromLive by remember { mutableStateOf(false) }
     var moreLiveChannel by remember { mutableStateOf<ChannelEntity?>(null) }
-    var moreSettingsVisible by remember { mutableStateOf(true) }
     val hideRailForMore = moreFromLive && (selectedSection == MainSection.MORE || selectedSection == MainSection.SETTINGS)
     LaunchedEffect(selectedSection) {
         if (selectedSection != MainSection.MORE && selectedSection != MainSection.SETTINGS) {
@@ -433,8 +432,6 @@ fun OwnTVShell(
         ?: if (peekChannels == zapChannels) zapOverlayTitle else builtInListTitle(peekKey)
     val browserRailCounts by liveVm.railCounts.collectAsStateWithLifecycle()
     val previewChannel by liveVm.previewChannel.collectAsStateWithLifecycle()
-    val livePreviewAllowed by liveVm.livePreviewEnabled.collectAsStateWithLifecycle()
-    val showMoreLivePreview = moreFromLive && moreSettingsVisible && selectedSection == MainSection.MORE && livePreviewAllowed && moreLiveChannel != null && playerMode == PlayerMode.NONE
     val playerRecording by liveVm.playerRecording.collectAsStateWithLifecycle()
     val overlayProgrammes by liveVm.nowProgrammes.collectAsStateWithLifecycle()
     val overlayFavoriteIds by liveVm.favoriteIds.collectAsStateWithLifecycle()
@@ -976,13 +973,8 @@ fun OwnTVShell(
     // too (but never while fullscreen/mini plays).
     // The preview runs on the ExoPlayer live engine, not mpv: stopping only mpv here (as when the preview
     // was mpv) left it decoding and holding a provider connection after a shortcut or deep link out.
-    LaunchedEffect(selectedSection, playerMode, showMoreLivePreview, moreLiveChannel?.id) {
-        if (showMoreLivePreview) {
-            moreLiveChannel?.let { channel ->
-                liveVm.onChannelFocused(channel)
-                liveVm.playPreview(channel)
-            }
-        } else if (selectedSection != MainSection.LIVE_TV && selectedSection != MainSection.EPG && playerMode == PlayerMode.NONE) liveVm.stopPreview()
+    LaunchedEffect(selectedSection, playerMode) {
+        if (selectedSection != MainSection.LIVE_TV && selectedSection != MainSection.EPG && playerMode == PlayerMode.NONE) liveVm.stopPreview()
         if (selectedSection != MainSection.HOME || playerMode != PlayerMode.NONE) homeVm.stopPreview()
     }
 
@@ -1327,17 +1319,6 @@ fun OwnTVShell(
                             onEntryHook = { moreEntry = it },
                             focusSettingsOnEntry = focusMoreSettings,
                             onSettingsFocused = { focusMoreSettings = false },
-                            onSettingsPageVisible = { moreSettingsVisible = it },
-                            livePreview = if (showMoreLivePreview) {
-                                {
-                                    tv.own.owntv.player.ExoPreviewSurface(
-                                        engine = liveVm.previewEngine,
-                                        modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)
-                                            .clip(RoundedCornerShape(14.dp)).background(Color.Black),
-                                        keepAwake = true, autoFrameRate = false,
-                                    )
-                                }
-                            } else null,
                             restoreFocus = restoreFocus,
                             onRestored = { restoreFocus = false },
                             modifier = Modifier
@@ -2175,8 +2156,10 @@ fun OwnTVShell(
                             onOpenMore = {
                                 moreLiveChannel = liveVm.playingChannel
                                 moreFromLive = true
-                                moreSettingsVisible = true
                                 exitPlayer()
+                                // Settings is not a playback destination. Closing fullscreen alone
+                                // leaves the live engine available for preview, so stop it explicitly.
+                                liveVm.stopPreview()
                                 restoreFocus = false
                                 focusedLayer = ShellLayer.CONTENT
                                 focusMoreSettings = true

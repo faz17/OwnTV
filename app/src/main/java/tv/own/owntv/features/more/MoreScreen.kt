@@ -107,8 +107,6 @@ fun MoreScreen(
     onRestored: () -> Unit = {},
     focusSettingsOnEntry: Boolean = false,
     onSettingsFocused: () -> Unit = {},
-    livePreview: (@Composable () -> Unit)? = null,
-    onSettingsPageVisible: (Boolean) -> Unit = {},
     vm: MoreCountsViewModel = koinViewModel(),
     settingsVm: SettingsViewModel = koinViewModel(),
     pinVm: SettingsPinViewModel = koinViewModel(),
@@ -122,7 +120,6 @@ fun MoreScreen(
     var chosen by rememberSaveable { mutableStateOf(MoreItem.SETTINGS) }
     // A guarded page left chosen on an earlier visit stays shut until the PIN is entered again.
     val selected by rememberUpdatedState(if (pinShut(chosen)) MoreItem.SETTINGS else chosen)
-    LaunchedEffect(selected) { onSettingsPageVisible(selected == MoreItem.SETTINGS) }
     val itemFocus = remember { MoreItem.entries.associateWith { FocusRequester() } }
     // What OK / ▶ focuses on the page: a fixed target, or the page's own choice (its first row).
     val pageTarget = remember { FocusRequester() }
@@ -267,8 +264,7 @@ fun MoreScreen(
         // --- The page: everything right of the sheet, below the top-right cluster.
         Box(
             Modifier
-                .padding(start = if (sheetHidden) 64.mpx else 520.mpx, top = 128.mpx,
-                    end = if (livePreview != null && selected == MoreItem.SETTINGS) 460.mpx else 64.mpx)
+                .padding(start = if (sheetHidden) 64.mpx else 520.mpx, top = 128.mpx, end = 64.mpx)
                 .fillMaxSize()
                 .onFocusChanged { pageFocused = it.hasFocus },
         ) {
@@ -293,11 +289,6 @@ fun MoreScreen(
                 MoreItem.ERROR_LOG -> ErrorLogPage(setEntry = setEntry, onCountChanged = { logVersion++ })
                 MoreItem.ABOUT -> AboutPage(vm = vm, entry = pageTarget, onOpenLanguage = { onOpenSettings(8, false) })
                 MoreItem.DEVELOPER -> Box(Modifier.focusRequester(pageTarget).focusGroup()) { DeveloperScreen(onBack = backToSheet) }
-            }
-        }
-        if (livePreview != null && selected == MoreItem.SETTINGS) {
-            Box(Modifier.align(Alignment.TopEnd).padding(top = 128.mpx, end = 48.mpx).width(380.mpx)) {
-                livePreview()
             }
         }
     }

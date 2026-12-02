@@ -334,8 +334,10 @@ fun StageRail(
                     labelOverflow = labelOverflow,
                     iconSize = if (full) fullIcon else if (size >= NavSize.WIDE) 34.mpx else 27.mpx,
                     rowHeight = if (full) fullRow else 58.mpx,
-                    active = section == selected ||
-                        (section == MainSection.MORE && selected == MainSection.SETTINGS),
+                    // While navigating an opened rail, only the focused item is highlighted.
+                    // Restore the current-section marker when focus returns to the content.
+                    active = !(hasFocus && state == RailState.OPEN) && (section == selected ||
+                        (section == MainSection.MORE && selected == MainSection.SETTINGS)),
                     onClick = { onSelect(section) },
                     modifier = (if (full) Modifier.weight(1f) else Modifier)
                         .then(if (section == focusSection) Modifier.focusRequester(selectedItemFocusRequester) else Modifier),
