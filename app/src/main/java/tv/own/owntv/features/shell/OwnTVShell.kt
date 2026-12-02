@@ -252,6 +252,15 @@ fun OwnTVShell(
     var searchTakesFocus by remember { mutableStateOf(true) }
     var moreEntry by remember { mutableStateOf<(() -> Boolean)?>(null) }
     var focusMoreSettings by remember { mutableStateOf(false) }
+    var moreFromLive by remember { mutableStateOf(false) }
+    var moreLiveChannel by remember { mutableStateOf<ChannelEntity?>(null) }
+    val hideRailForMore = moreFromLive && (selectedSection == MainSection.MORE || selectedSection == MainSection.SETTINGS)
+    LaunchedEffect(selectedSection) {
+        if (selectedSection != MainSection.MORE && selectedSection != MainSection.SETTINGS) {
+            moreFromLive = false
+            moreLiveChannel = null
+        }
+    }
     var pendingNavEntry by remember { mutableStateOf<MainSection?>(null) }
     var autoLiveEntry by remember { mutableStateOf(false) }
     val liveAutoDelay by settingsRepo.tvLiveFullscreenSeconds.collectAsStateWithLifecycle(0)
@@ -423,6 +432,8 @@ fun OwnTVShell(
         ?: if (peekChannels == zapChannels) zapOverlayTitle else builtInListTitle(peekKey)
     val browserRailCounts by liveVm.railCounts.collectAsStateWithLifecycle()
     val previewChannel by liveVm.previewChannel.collectAsStateWithLifecycle()
+    val livePreviewAllowed by liveVm.livePreviewEnabled.collectAsStateWithLifecycle()
+    val showMoreLivePreview = moreFromLive && selectedSection == MainSection.MORE && livePreviewAllowed && moreLiveChannel != null && playerMode == PlayerMode.NONE
     val playerRecording by liveVm.playerRecording.collectAsStateWithLifecycle()
     val overlayProgrammes by liveVm.nowProgrammes.collectAsStateWithLifecycle()
     val overlayFavoriteIds by liveVm.favoriteIds.collectAsStateWithLifecycle()
@@ -964,8 +975,13 @@ fun OwnTVShell(
     // too (but never while fullscreen/mini plays).
     // The preview runs on the ExoPlayer live engine, not mpv: stopping only mpv here (as when the preview
     // was mpv) left it decoding and holding a provider connection after a shortcut or deep link out.
-    LaunchedEffect(selectedSection, playerMode) {
-        if (selectedSection != MainSection.LIVE_TV && selectedSection != MainSection.EPG && playerMode == PlayerMode.NONE) liveVm.stopPreview()
+    LaunchedEffect(selectedSection, playerMode, showMoreLivePreview, moreLiveChannel?.id) {
+        if (showMoreLivePreview) {
+            moreLiveChannel?.let { channel ->
+                liveVm.onChannelFocused(channel)
+                liveVm.playPreview(channel)
+            }
+        } else if (selectedSection != MainSection.LIVE_TV && selectedSection != MainSection.EPG && playerMode == PlayerMode.NONE) liveVm.stopPreview()
         if (selectedSection != MainSection.HOME || playerMode != PlayerMode.NONE) homeVm.stopPreview()
     }
 
@@ -1007,6 +1023,15 @@ fun OwnTVShell(
             // happened. Handled here as well so the answer is the same whichever handler fires; a
             // sub-screen of Settings still wins, because its handler is composed deeper than this.
             selectedSection == MainSection.SETTINGS -> { restoreFocus = true; onSelectSection(MainSection.MORE) }
+            selectedSection == MainSection.MORE && moreFromLive -> {
+                val channel = moreLiveChannel
+                moreFromLive = false
+                moreLiveChannel = null
+                autoLiveEntry = false
+                restoreFocus = true
+                onSelectSection(MainSection.LIVE_TV)
+                channel?.let { liveVm.revealChannel(it, preferRemembered = true) }
+            }
             // Reached from a Search result: Back returns to Search once, its query, tab and row kept.
             searchReturn == selectedSection && focusedLayer != ShellLayer.SIDEBAR -> returnToSearch()
             focusedLayer == ShellLayer.SIDEBAR -> showExit = true
@@ -1259,7 +1284,7 @@ fun OwnTVShell(
                             // edge (or beside a docked rail).
                             Modifier
                                 .padding(
-                                    start = if (navStyle == tv.own.owntv.core.settings.SettingsRepository.NavStyle.DOCKED) {
+                                    start = if (!hideRailForMore && navStyle == tv.own.owntv.core.settings.SettingsRepository.NavStyle.DOCKED) {
                                         tv.own.owntv.features.shell.components.railDockedReserve(navSize, dockedWidth)
                                     } else 0.dp,
                                 )
@@ -1269,7 +1294,7 @@ fun OwnTVShell(
                                 .onKeyEvent { e ->
                                     val back = if (contentLtr) Key.DirectionLeft else Key.DirectionRight
                                     if (e.key != back || e.type != KeyEventType.KeyDown) return@onKeyEvent false
-                                    if (!contentFocusManager.moveFocus(if (contentLtr) androidx.compose.ui.focus.FocusDirection.Left else androidx.compose.ui.focus.FocusDirection.Right)) {
+                                    if (!contentFocusManager.moveFocus(if (contentLtr) androidx.compose.ui.focus.FocusDirection.Left else androidx.compose.ui.focus.FocusDirection.Right) && !hideRailForMore) {
                                         focusRail()
                                     }
                                     true
@@ -1301,6 +1326,16 @@ fun OwnTVShell(
                             onEntryHook = { moreEntry = it },
                             focusSettingsOnEntry = focusMoreSettings,
                             onSettingsFocused = { focusMoreSettings = false },
+                            livePreview = if (showMoreLivePreview) {
+                                {
+                                    tv.own.owntv.player.ExoPreviewSurface(
+                                        engine = liveVm.previewEngine,
+                                        modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+                                            .clip(RoundedCornerShape(14.dp)).background(Color.Black),
+                                        keepAwake = true,
+                                    )
+                                }
+                            } else null,
                             restoreFocus = restoreFocus,
                             onRestored = { restoreFocus = false },
                             modifier = Modifier
@@ -1575,7 +1610,7 @@ fun OwnTVShell(
                 onPlaylistPillBounds = { playlistPillBounds = it },
                 modifier = Modifier.align(Alignment.TopEnd).onFocusChanged { clusterFocused = it.hasFocus }.focusGroup(),
             )
-            tv.own.owntv.features.shell.components.StageRail(
+            if (!hideRailForMore) tv.own.owntv.features.shell.components.StageRail(
                 state = railState,
                 size = railSize,
                 length = navLength,
@@ -2136,9 +2171,11 @@ fun OwnTVShell(
                             onWatch = { liveVm.watchFromPeek(it); showChannelList = false },
                             onDismiss = { liveVm.hideCategoryBrowser(); showChannelList = false },
                             onOpenMore = {
-                                liveVm.hideCategoryBrowser(); showChannelList = false
-                                dockPlayer()
+                                moreLiveChannel = liveVm.playingChannel
+                                moreFromLive = true
+                                exitPlayer()
                                 restoreFocus = false
+                                focusedLayer = ShellLayer.CONTENT
                                 focusMoreSettings = true
                                 onSelectSection(MainSection.MORE)
                             },

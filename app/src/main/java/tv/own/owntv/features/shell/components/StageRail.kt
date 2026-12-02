@@ -229,10 +229,10 @@ fun StageRail(
 
         val edge = if (shown) 24.mpx else 28.mpx
         val rowCount = (items.size + if (nowPlaying != null) 1 else 0).coerceAtLeast(1)
-        val chrome = (if (nowPlaying != null) 226 else 202).mpx
+        val chrome = (if (nowPlaying != null) 265 else 240).mpx
         val fullRow = ((maxHeight - chrome - (6 * rowCount).mpx) / rowCount).coerceAtLeast(42.mpx)
         val iconLimit = if (shown) 64.mpx else 62.mpx
-        val fullIcon = (fullRow * 0.76f).coerceIn(34.mpx, iconLimit)
+        val fullIcon = (fullRow * 0.82f).coerceIn(40.mpx, iconLimit)
         Column(
             modifier = Modifier
                 .align(Alignment.CenterStart)
@@ -319,6 +319,7 @@ fun StageRail(
                     active = false,
                     accentIcon = true,
                     onClick = onNowPlaying,
+                    modifier = if (full) Modifier.weight(1f) else Modifier,
                 )
                 RailSeparator(shown)
             }
@@ -336,11 +337,11 @@ fun StageRail(
                     active = section == selected ||
                         (section == MainSection.MORE && selected == MainSection.SETTINGS),
                     onClick = { onSelect(section) },
-                    modifier = if (section == focusSection) Modifier.focusRequester(selectedItemFocusRequester) else Modifier,
+                    modifier = (if (full) Modifier.weight(1f) else Modifier)
+                        .then(if (section == focusSection) Modifier.focusRequester(selectedItemFocusRequester) else Modifier),
                 )
             }
-            // Full height: the profile sits at the bottom, after the last separator.
-            if (full) Spacer(Modifier.weight(1f))
+            // Full-height rows share the space instead of leaving an empty gap above the profile.
             RailSeparator(shown)
             RailProfile(shown, namesAlpha, profileName, profileLine.takeIf { counts }, avatarId, avatarPath, onSwitchProfile, onPickAvatar)
         }
