@@ -131,7 +131,7 @@ class OwnTVApp : Application(), SingletonImageLoader.Factory, androidx.work.Conf
             androidContext(this@OwnTVApp)
             modules(coreModule, appModule, databaseModule, dataModule, playerModule)
         }
-        // Register encrypted backup support before any local sync starts.
+        // Register encrypted backup support at application startup, independently of the backup screen.
         val dispatcharrStore = tv.own.owntv.features.settings.DispatcharrConnectionStore.get(this)
         org.koin.core.context.GlobalContext.get().get<tv.own.owntv.core.backup.BackupManager>()
             .registerSupplementarySecret(object : tv.own.owntv.core.backup.BackupManager.SupplementarySecret {
