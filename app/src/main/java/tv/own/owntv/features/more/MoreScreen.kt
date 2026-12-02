@@ -50,6 +50,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Text
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 import tv.own.owntv.BuildConfig
 import tv.own.owntv.R
@@ -122,10 +123,22 @@ fun MoreScreen(
     val itemFocus = remember { MoreItem.entries.associateWith { FocusRequester() } }
     // What OK / ▶ focuses on the page: a fixed target, or the page's own choice (its first row).
     val pageTarget = remember { FocusRequester() }
+    val quickTarget = remember { FocusRequester() }
+    val preferences = org.koin.compose.koinInject<tv.own.owntv.core.settings.SettingsRepository>()
+    val hideSeconds by preferences.tvMoreHideSeconds.collectAsStateWithLifecycle(0)
+    var sheetHidden by remember { mutableStateOf(false) }
     var pageEntry by remember { mutableStateOf<(() -> Boolean)?>(null) }
     var pageFocused by remember { mutableStateOf(false) }
     val enterPage: () -> Boolean = { pageEntry?.invoke() ?: runCatching { pageTarget.requestFocus() }.getOrDefault(false) }
-    val backToSheet: () -> Unit = { runCatching { itemFocus.getValue(selected).requestFocus() } }
+    val focusScope = androidx.compose.runtime.rememberCoroutineScope()
+    val backToSheet: () -> Unit = {
+        sheetHidden = false
+        focusScope.launch {
+            withFrameNanos { }
+            runCatching { itemFocus.getValue(selected).requestFocus() }
+        }
+        Unit
+    }
     // Like the rail: ▲ ▼ move focus, OK selects the item (its page shows, focus stays on the item),
     // ▶ goes into the page that is shown.
     val choose: (MoreItem) -> Unit = { item ->
@@ -140,7 +153,7 @@ fun MoreScreen(
         onEntryHook?.invoke { runCatching { itemFocus.getValue(selected).requestFocus() }.getOrDefault(false) }
         onDispose { onEntryHook?.invoke(null) }
     }
-    // An explicit OK on More enters the Settings row, not the sidebar or the page itself.
+    // An explicit OK on More enters Quick settings.
     LaunchedEffect(focusSettingsOnEntry) {
         if (!focusSettingsOnEntry) return@LaunchedEffect
         if (chosen != MoreItem.SETTINGS) {
@@ -149,7 +162,8 @@ fun MoreScreen(
         }
         withFrameNanos { }
         withFrameNanos { }
-        runCatching { itemFocus.getValue(MoreItem.SETTINGS).requestFocus() }
+        sheetHidden = false
+        if (!runCatching { quickTarget.requestFocus() }.getOrDefault(false)) enterPage()
         onSettingsFocused()
     }
     LaunchedEffect(restoreFocus) {
@@ -160,7 +174,15 @@ fun MoreScreen(
         onRestored()
     }
     // Composed before the page, so a page's own Back (a step popup, a dialog) still wins over it.
-    BackHandler(enabled = pageFocused) { backToSheet() }
+    LaunchedEffect(pageFocused, selected, hideSeconds) {
+        if (!pageFocused || selected != MoreItem.SETTINGS || hideSeconds == 0) {
+            sheetHidden = false
+        } else {
+            kotlinx.coroutines.delay(hideSeconds * 1000L)
+            sheetHidden = true
+        }
+    }
+    BackHandler(enabled = pageFocused || sheetHidden) { backToSheet() }
 
     val favorites by vm.favorites.collectAsStateWithLifecycle()
     val history by vm.history.collectAsStateWithLifecycle()
@@ -173,8 +195,8 @@ fun MoreScreen(
     val logCount by produceState(0, logVersion) { value = withContext(Dispatchers.IO) { PlaybackErrorLog.read(context).size } }
 
     Box(modifier.fillMaxSize().onFocusChanged { if (it.hasFocus) onChildFocused() }) {
-        // --- The sheet (`.gsheet`, 440 wide at 24 / 24 / 24): the full height.
-        Column(
+        // The sheet is removed from layout and focus traversal while hidden.
+        if (!sheetHidden) Column(
             Modifier
                 .padding(start = 24.mpx, top = 24.mpx, bottom = 24.mpx)
                 .width(440.mpx)
@@ -232,14 +254,14 @@ fun MoreScreen(
         // --- The page: everything right of the sheet, below the top-right cluster.
         Box(
             Modifier
-                .padding(start = 520.mpx, top = 128.mpx, end = 64.mpx)
+                .padding(start = if (sheetHidden) 64.mpx else 520.mpx, top = 128.mpx, end = 64.mpx)
                 .fillMaxSize()
                 .onFocusChanged { pageFocused = it.hasFocus },
         ) {
             val setEntry: (() -> Boolean) -> Unit = { pageEntry = it }
             when (selected) {
                 MoreItem.SETTINGS -> SettingsPage(
-                    entry = pageTarget, pinned = pinned.size,
+                    entry = pageTarget, pinned = pinned.size, quickEntry = quickTarget,
                     onOpenGroup = { onOpenSettings(it, false) },
                     onSearch = { onOpenSettings(null, true) },
                 )

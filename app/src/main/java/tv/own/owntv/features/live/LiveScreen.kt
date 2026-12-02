@@ -112,6 +112,9 @@ fun LiveScreen(
     lockedKey: LiveKey? = null,
     /** Guide view (Live TV tool row): opens the TV Guide until an in-place guide exists. */
     onOpenGuide: () -> Unit = {},
+    onEntryHook: (((() -> Boolean)?) -> Unit)? = null,
+    autoFullscreenSeconds: Int = 0,
+    onAutoFullscreenConsumed: () -> Unit = {},
 ) {
     val vm: LiveViewModel = koinViewModel()
     val lockVm: tv.own.owntv.features.categorylock.CategoryLockViewModel = koinViewModel()
@@ -534,6 +537,22 @@ fun LiveScreen(
             }
         }
     }
+    val latestEntry by androidx.compose.runtime.rememberUpdatedState(newValue = { focusChannelList(); true })
+    DisposableEffect(onEntryHook != null) {
+        onEntryHook?.invoke { latestEntry() }
+        onDispose { onEntryHook?.invoke(null) }
+    }
+    var autoInteraction by remember { mutableIntStateOf(0) }
+    LaunchedEffect(autoFullscreenSeconds, effectivePreview, channelPaneFocused, previewChannel?.id, categoriesOpen, autoInteraction, contextChannel, contextCategory, programmeDetails, catchupDetail) {
+        val channel = previewChannel ?: return@LaunchedEffect
+        if (autoFullscreenSeconds <= 0 || !effectivePreview || !channelPaneFocused || categoriesOpen ||
+            contextChannel != null || contextCategory != null || programmeDetails != null || catchupDetail != null || externalPlayerOn) return@LaunchedEffect
+        if (channels.itemSnapshotList.items.none { it.id == channel.id }) return@LaunchedEffect
+        delay(autoFullscreenSeconds * 1000L)
+        onAutoFullscreenConsumed()
+        vm.watchFullscreen(channel, channels.itemSnapshotList.items.filterNotNull())
+        onFullscreen()
+    }
     val listPin = rememberListPinFocus(channels.itemCount, firstItemFocus, { revealRow(0) }) { focusChannelList() }
     // Back closes the sheet: one level out, to the current row (or the list's way in when a lock emptied it).
     BackHandler(enabled = categoriesOpen) { categoriesOpen = false; focusListAfterSheet(scope, ::focusCurrentRow, { channelPaneFocused }, ::focusChannelList) }
@@ -592,6 +611,7 @@ fun LiveScreen(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
+            .onPreviewKeyEvent { e -> if (e.type == KeyEventType.KeyDown) autoInteraction++; false }
             .onFocusChanged { if (it.hasFocus) onChildFocused() },
     ) {
         // Horizontal geometry is a fraction of the 1920 design width, so every zoom reflows.

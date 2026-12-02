@@ -252,6 +252,10 @@ fun OwnTVShell(
     var searchTakesFocus by remember { mutableStateOf(true) }
     var moreEntry by remember { mutableStateOf<(() -> Boolean)?>(null) }
     var focusMoreSettings by remember { mutableStateOf(false) }
+    var pendingNavEntry by remember { mutableStateOf<MainSection?>(null) }
+    var autoLiveEntry by remember { mutableStateOf(false) }
+    val liveAutoDelay by settingsRepo.tvLiveFullscreenSeconds.collectAsStateWithLifecycle(0)
+    val labelOverflow by settingsRepo.tvNavLabelOverflow.collectAsStateWithLifecycle(tv.own.owntv.core.settings.SettingsRepository.TvNavLabelOverflow.ELLIPSIS)
     var sportsEntry by remember { mutableStateOf<(() -> Boolean)?>(null) }
     // Home's Live sports row opens a match page through the same request the player's Match button uses.
     val sportsMatchRequests = koinInject<tv.own.owntv.features.sports.SportsPlayback>()
@@ -613,6 +617,7 @@ fun OwnTVShell(
     // mini-player, in which case it stays docked and just swaps to the newly-selected stream (the VM
     // already started it), so picking a channel updates the PiP window in place (#6).
     fun openFullscreen(source: MainSection = selectedSection) {
+        autoLiveEntry = false
         restoreFocus = false
         zapSource = source
         homeVm.stopPreview()
@@ -1153,12 +1158,34 @@ fun OwnTVShell(
                   trendingSearchActive = false
                   restoreTrendingSearchFocus = false
               }
-              if (section == MainSection.SEARCH) searchTakesFocus = false
+              if (section == MainSection.SEARCH) searchTakesFocus = true
+              autoLiveEntry = section == MainSection.LIVE_TV
+              pendingNavEntry = section.takeUnless { it == MainSection.MORE || it == MainSection.SEARCH }
               if (section == MainSection.MORE) {
                   restoreFocus = false
                   focusMoreSettings = true
               }
               onSelectSection(section)
+          }
+          LaunchedEffect(pendingNavEntry, selectedSection) {
+              val target = pendingNavEntry ?: return@LaunchedEffect
+              if (target != selectedSection) return@LaunchedEffect
+              repeat(8) {
+                  withFrameNanos { }
+                  val enter = when (target) {
+                      MainSection.HOME -> homeEntry
+                      MainSection.LIVE_TV, MainSection.EPG -> guideEntry
+                      MainSection.MOVIES, MainSection.SERIES -> vodEntry
+                      MainSection.DOWNLOADS, MainSection.RECORDINGS -> downloadsEntry
+                      MainSection.SPORTS -> sportsEntry
+                      else -> null
+                  }
+                  if (enter?.invoke() == true || runCatching { contentAreaFocus.requestFocus() }.getOrDefault(false)) {
+                      pendingNavEntry = null
+                      return@LaunchedEffect
+                  }
+              }
+              pendingNavEntry = null
           }
           // Audio Mode: the now-playing bar — in the top bar left of the weather chip, or in the Stage
           // cluster in the Continue pill's place. Present only while PlayerMode.AUDIO.
@@ -1425,6 +1452,9 @@ fun OwnTVShell(
 
                         selectedSection == MainSection.LIVE_TV -> LiveScreen(
                             onFullscreen = { openFullscreen() },
+                            onEntryHook = { guideEntry = it },
+                            autoFullscreenSeconds = if (autoLiveEntry) liveAutoDelay else 0,
+                            onAutoFullscreenConsumed = { autoLiveEntry = false },
                             onOpenGuide = { liveVm.setLiveView(tv.own.owntv.core.settings.SettingsRepository.LiveView.GUIDE) },
                             onChildFocused = { focusedLayer = ShellLayer.CONTENT },
                             previewEnabled = playerMode == PlayerMode.NONE,
@@ -1548,6 +1578,7 @@ fun OwnTVShell(
                 state = railState,
                 size = railSize,
                 length = navLength,
+                labelOverflow = labelOverflow,
                 selected = selectedSection,
                 visibleSections = visibleSections,
                 // Dynamic keeps the developer's original content-based order.
@@ -2103,6 +2134,13 @@ fun OwnTVShell(
                             onFocusChannel = { liveVm.rememberPeekFocus(it.id) },
                             onWatch = { liveVm.watchFromPeek(it); showChannelList = false },
                             onDismiss = { liveVm.hideCategoryBrowser(); showChannelList = false },
+                            onOpenMore = {
+                                liveVm.hideCategoryBrowser(); showChannelList = false
+                                dockPlayer()
+                                restoreFocus = false
+                                focusMoreSettings = true
+                                onSelectSection(MainSection.MORE)
+                            },
                             nowPlaying = overlayNowPlaying,
                             nowProgrammes = overlayProgrammes,
                             favoriteIds = overlayFavoriteIds,

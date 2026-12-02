@@ -228,7 +228,7 @@ private var lastOpenedCard: Int? = null
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-internal fun SettingsPage(entry: FocusRequester, pinned: Int, onOpenGroup: (Int) -> Unit, onSearch: () -> Unit) {
+internal fun SettingsPage(entry: FocusRequester, pinned: Int, onOpenGroup: (Int) -> Unit, onSearch: () -> Unit, quickEntry: FocusRequester? = null) {
     val back = lastOpenedCard
     val profiles = tv.own.owntv.features.settings.profileCount()
     val readability = tv.own.owntv.ui.theme.LocalTvReadabilityProfile.current
@@ -265,7 +265,7 @@ internal fun SettingsPage(entry: FocusRequester, pinned: Int, onOpenGroup: (Int)
                     row.forEach { card ->
                         val index = SettingsCards.indexOf(card)
                         StageTile(
-                            modifier = Modifier.weight(1f).heightIn(min = if (cardColumns == 2) 180.mpx else 150.mpx).fillMaxHeight().then(if (index == back) Modifier.focusRequester(entry) else Modifier),
+                            modifier = Modifier.weight(1f).heightIn(min = if (cardColumns == 2) 180.mpx else 150.mpx).fillMaxHeight().then(if (index == back) Modifier.focusRequester(entry) else Modifier).then(if (index == 0 && quickEntry != null) Modifier.focusRequester(quickEntry) else Modifier),
                             onClick = { lastOpenedCard = index; onOpenGroup(index) },
                             padding = 0.mpx,
                         ) { focused ->

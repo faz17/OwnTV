@@ -16,6 +16,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.tv.material3.Text
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import tv.own.owntv.R
 import tv.own.owntv.core.nav.MainSection
 import tv.own.owntv.core.settings.SettingsRepository.NavHideAfter
@@ -66,6 +68,12 @@ fun NavigationSettingsPopup(
     onDismiss: () -> Unit,
 ) {
     val first = remember { FocusRequester() }
+    val prefs = org.koin.compose.koinInject<tv.own.owntv.core.settings.SettingsRepository>()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val moreDelay by prefs.tvMoreHideSeconds.collectAsStateWithLifecycle(0)
+    val liveDelay by prefs.tvLiveFullscreenSeconds.collectAsStateWithLifecycle(0)
+    val overflow by prefs.tvNavLabelOverflow.collectAsStateWithLifecycle(tv.own.owntv.core.settings.SettingsRepository.TvNavLabelOverflow.ELLIPSIS)
+    val delays = listOf(0, 3, 5, 10, 15, 30)
     var recentlyMoved by remember { mutableStateOf<MainSection?>(null) }
     LaunchedEffect(recentlyMoved) {
         if (recentlyMoved != null) {
@@ -123,6 +131,31 @@ fun NavigationSettingsPopup(
                 leading = { OwnTVIcon(OwnTVIcon.EXPAND, StageColors.Text, Modifier.size(21.mpx)) },
             )
         }
+        StagePopupOption(
+            title = stringResource(R.string.tv_nav_label_overflow),
+            value = stringResource(when (overflow) {
+                tv.own.owntv.core.settings.SettingsRepository.TvNavLabelOverflow.ELLIPSIS -> R.string.tv_nav_overflow_ellipsis
+                tv.own.owntv.core.settings.SettingsRepository.TvNavLabelOverflow.SHRINK -> R.string.tv_nav_overflow_shrink
+                tv.own.owntv.core.settings.SettingsRepository.TvNavLabelOverflow.EXPAND -> R.string.tv_nav_overflow_expand
+                tv.own.owntv.core.settings.SettingsRepository.TvNavLabelOverflow.MARQUEE -> R.string.tv_nav_overflow_marquee
+            }),
+            onClick = {
+                val choices = tv.own.owntv.core.settings.SettingsRepository.TvNavLabelOverflow.entries
+                scope.launch { prefs.setTvNavLabelOverflow(choices[(overflow.ordinal + 1) % choices.size]) }
+            },
+        )
+        StagePopupOption(
+            title = stringResource(R.string.tv_more_hide),
+            subtitle = stringResource(R.string.tv_more_hide_desc),
+            value = if (moreDelay == 0) stringResource(R.string.common_off) else pluralStringResource(R.plurals.settings_nav_hide_after_seconds, moreDelay, moreDelay),
+            onClick = { scope.launch { prefs.setTvMoreHideSeconds(delays[(delays.indexOf(moreDelay) + 1) % delays.size]) } },
+        )
+        StagePopupOption(
+            title = stringResource(R.string.tv_live_auto_fullscreen),
+            subtitle = stringResource(R.string.tv_live_auto_fullscreen_desc),
+            value = if (liveDelay == 0) stringResource(R.string.common_off) else pluralStringResource(R.plurals.settings_nav_hide_after_seconds, liveDelay, liveDelay),
+            onClick = { scope.launch { prefs.setTvLiveFullscreenSeconds(delays[(delays.indexOf(liveDelay) + 1) % delays.size]) } },
+        )
         val static = menuMode == NavMenuMode.STATIC
         StagePopupOption(
             title = stringResource(R.string.settings_nav_menu_items),

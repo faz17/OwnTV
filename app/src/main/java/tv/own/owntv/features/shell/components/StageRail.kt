@@ -5,6 +5,11 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.platform.LocalDensity
+import tv.own.owntv.core.settings.SettingsRepository.TvNavLabelOverflow
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -126,6 +131,7 @@ fun StageRail(
     state: RailState,
     size: NavSize,
     length: NavLength,
+    labelOverflow: TvNavLabelOverflow = TvNavLabelOverflow.ELLIPSIS,
     selected: MainSection,
     visibleSections: Set<MainSection>,
     navOrder: List<MainSection>,
@@ -171,7 +177,15 @@ fun StageRail(
     val slide = remember { Animatable(0f) }
     val slideSpec: androidx.compose.animation.core.AnimationSpec<Float> = ownTvTween(320)
     val capsuleWidth = 84.mpx
-    val openWidth = size.openWidth.mpx
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val labelStyle = stageText(21, 600)
+    val longest = items.maxOfOrNull { section ->
+        measurer.measure(stringResource(section.labelRes), style = labelStyle, maxLines = 1).size.width
+    } ?: 0
+    val fitWidth = with(density) { longest.toDp() } + (if (counts) 170 else 130).mpx
+    val openWidth = if (labelOverflow == TvNavLabelOverflow.EXPAND && size != NavSize.COMPACT)
+        maxOf(size.openWidth.mpx, fitWidth).coerceAtMost(560.mpx) else size.openWidth.mpx
     // The width the names are laid out at. A compact rail that widens on focus is handed Compact again the
     // moment it starts to close, and its rows measured at 84 squeezed the icons for the whole narrowing; the
     // last width with names stays until the rail is back in its capsule.
@@ -287,6 +301,8 @@ fun StageRail(
                     detail = null,
                     open = shown,
                     namesAlpha = namesAlpha,
+                    labelOverflow = labelOverflow,
+                    iconMpx = if (full) 38 else if (size >= NavSize.WIDE) 34 else 27,
                     active = false,
                     accentIcon = true,
                     onClick = onNowPlaying,
@@ -301,6 +317,8 @@ fun StageRail(
                     detail = if (details) detail(section) else null,
                     open = shown,
                     namesAlpha = namesAlpha,
+                    labelOverflow = labelOverflow,
+                    iconMpx = if (full) 38 else if (size >= NavSize.WIDE) 34 else 27,
                     active = section == selected ||
                         (section == MainSection.MORE && selected == MainSection.SETTINGS),
                     onClick = { onSelect(section) },
@@ -394,6 +412,8 @@ private fun RailItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     accentIcon: Boolean = false,
+    labelOverflow: TvNavLabelOverflow = TvNavLabelOverflow.ELLIPSIS,
+    iconMpx: Int = 27,
 ) {
     val a = stageAccent
     val r = 20.mpx
@@ -412,7 +432,7 @@ private fun RailItem(
             else -> StageColors.NavText
         }
         if (!open) {
-            OwnTVIcon(icon, iconTint, Modifier.size(27.mpx))
+            OwnTVIcon(icon, iconTint, Modifier.size(iconMpx.mpx))
             if (active && !focused) RailActiveDot(Modifier.align(Alignment.CenterEnd).offset(x = 9.mpx))
             return@StageSurface
         }
@@ -421,14 +441,9 @@ private fun RailItem(
             horizontalArrangement = Arrangement.spacedBy(18.mpx),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            OwnTVIcon(icon, iconTint, Modifier.size(26.mpx))
+            OwnTVIcon(icon, iconTint, Modifier.size(iconMpx.mpx))
             Column(Modifier.weight(1f).graphicsLayer { alpha = namesAlpha() }) {
-                Text(
-                    label,
-                    style = stageText(21, 600),
-                    color = if (focused) a.onAccent else if (active) a.accent else StageColors.Text,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
+                RailLabel(label, if (focused) a.onAccent else if (active) a.accent else StageColors.Text, focused, labelOverflow)
                 if (detail != null) {
                     // `.dt`: 14/500 dim, 2 px under the name; on the focused (filled) row on-accent at 80%.
                     Text(
@@ -444,6 +459,32 @@ private fun RailItem(
                 Text(trailing, style = stageText(16, 600), color = if (focused) a.onAccent else StageColors.Dim, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.graphicsLayer { alpha = namesAlpha() })
             }
         }
+    }
+}
+
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun RailLabel(label: String, color: Color, focused: Boolean, mode: TvNavLabelOverflow) {
+    val style = stageText(21, 600)
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val widthPx = with(density) { maxWidth.roundToPx() }
+        val textPx = measurer.measure(label, style = style, maxLines = 1).size.width
+        val scale = if (mode == TvNavLabelOverflow.SHRINK && textPx > widthPx && widthPx > 0)
+            (widthPx.toFloat() / textPx).coerceAtLeast(0.55f) else 1f
+        var scrolling by remember(focused, mode, label) { mutableStateOf(focused && mode == TvNavLabelOverflow.MARQUEE) }
+        LaunchedEffect(focused, mode, label, widthPx, textPx) {
+            scrolling = focused && mode == TvNavLabelOverflow.MARQUEE && textPx > widthPx
+            if (scrolling) {
+                val travelMs = with(density) { (textPx + widthPx / 3).toDp().value * 1000 / 60 }.toLong()
+                kotlinx.coroutines.delay(1000L + travelMs)
+                scrolling = false
+            }
+        }
+        Text(label, color = color, style = style.copy(fontSize = style.fontSize * scale),
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = if (scrolling) Modifier.basicMarquee(iterations = 1, velocity = 60.mpx, initialDelayMillis = 500) else Modifier)
     }
 }
 

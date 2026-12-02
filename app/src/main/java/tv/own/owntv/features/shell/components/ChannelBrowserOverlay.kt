@@ -72,6 +72,7 @@ fun ChannelBrowserOverlay(
     onFocusChannel: (ChannelEntity) -> Unit,
     onWatch: (ChannelEntity) -> Unit,
     onDismiss: () -> Unit,
+    onOpenMore: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     nowProgrammes: Map<Long, XtEpgEntry> = emptyMap(),
     nowPlaying: Map<Long, String> = emptyMap(),
@@ -135,7 +136,7 @@ fun ChannelBrowserOverlay(
                         if (typing || e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                         when (e.key.horizontalDirection(layoutDirection)) {
                             // Nothing lies beyond the categories: Back is the way out.
-                            HorizontalDirection.START -> true
+                            HorizontalDirection.START -> { onOpenMore?.invoke(); true }
                             HorizontalDirection.END -> { runCatching { channelFocus.requestFocus() }; true }
                             else -> false
                         }
