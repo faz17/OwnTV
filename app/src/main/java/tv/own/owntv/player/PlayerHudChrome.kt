@@ -457,6 +457,7 @@ internal fun BottomBar(
         val scope = rememberCoroutineScope()
         var draft by remember { mutableStateOf<List<PlayerControl>?>(null) }
         var moving by remember { mutableStateOf<PlayerControl?>(null) }
+        var confirmDown by remember { mutableStateOf(false) }
         val qualities by player.videoQualities.collectAsStateWithLifecycle()
         val order = draft ?: savedOrder
         val visible = order.filter { control ->
@@ -485,11 +486,15 @@ internal fun BottomBar(
             val result = draft
             if (save && result != null) scope.launch { settings.setTvPlayerControlOrder(result) }
             moving = null
+            confirmDown = false
             draft = null
             onReorderingChanged(false)
         }
         BackHandler(enabled = moving != null) { finishMove(false) }
         DisposableEffect(Unit) { onDispose { onReorderingChanged(false) } }
+        LaunchedEffect(moving, visible) {
+            if (moving != null && moving !in visible) finishMove(false)
+        }
         LaunchedEffect(moving, draft) {
             val item = moving ?: return@LaunchedEffect
             withFrameNanos { }
@@ -506,7 +511,8 @@ internal fun BottomBar(
                                 .onPreviewKeyEvent { e ->
                                     if (moving != control) return@onPreviewKeyEvent false
                                     if (isPlayerOkKey(e.key)) {
-                                        if (e.type == KeyEventType.KeyUp) finishMove(true)
+                                        if (e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == 0) confirmDown = true
+                                        if (e.type == KeyEventType.KeyUp && confirmDown) finishMove(true)
                                         return@onPreviewKeyEvent true
                                     }
                                     val index = visible.indexOf(control)
@@ -530,6 +536,7 @@ internal fun BottomBar(
                                 CompositionLocalProvider(LocalHudMoveAction provides {
                                     if (moving == null) {
                                         draft = savedOrder
+                                        confirmDown = false
                                         moving = control
                                         onReorderingChanged(true)
                                     }

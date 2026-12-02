@@ -110,8 +110,23 @@ private val NavSize.openWidth get() = when (this) {
 }
 
 /** The space a docked rail takes from the content, from the screen edge: 28 + 84 capsule, 24 + width with names. */
-fun railDockedReserve(size: NavSize) =
-    if (size == NavSize.COMPACT) (28 + 84 + 16).mpx else (24 + size.openWidth + 16).mpx
+fun railDockedReserve(size: NavSize, adaptiveWidth: Dp = size.openWidth.mpx) =
+    if (size == NavSize.COMPACT) (28 + 84 + 16).mpx else 40.mpx + adaptiveWidth
+
+@Composable
+fun railOpenWidth(size: NavSize, mode: TvNavLabelOverflow, sections: Collection<MainSection>): Dp {
+    if (mode != TvNavLabelOverflow.EXPAND || size == NavSize.COMPACT) return size.openWidth.mpx
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val style = stageText(21, 600)
+    var longest = 0
+    for (section in sections) {
+        val label = stringResource(section.labelRes)
+        longest = maxOf(longest, measurer.measure(label, style = style, maxLines = 1).size.width)
+    }
+    val fit = with(density) { longest.toDp() } + (if (size >= NavSize.WIDE) 170 else 130).mpx
+    return maxOf(size.openWidth.mpx, fit).coerceAtMost(560.mpx)
+}
 
 /**
  * Where content starts below the top-right cluster (34 + its 68 height + a gap) on screens that have not
@@ -177,15 +192,7 @@ fun StageRail(
     val slide = remember { Animatable(0f) }
     val slideSpec: androidx.compose.animation.core.AnimationSpec<Float> = ownTvTween(320)
     val capsuleWidth = 84.mpx
-    val measurer = rememberTextMeasurer()
-    val density = LocalDensity.current
-    val labelStyle = stageText(21, 600)
-    val longest = items.maxOfOrNull { section ->
-        measurer.measure(stringResource(section.labelRes), style = labelStyle, maxLines = 1).size.width
-    } ?: 0
-    val fitWidth = with(density) { longest.toDp() } + (if (counts) 170 else 130).mpx
-    val openWidth = if (labelOverflow == TvNavLabelOverflow.EXPAND && size != NavSize.COMPACT)
-        maxOf(size.openWidth.mpx, fitWidth).coerceAtMost(560.mpx) else size.openWidth.mpx
+    val openWidth = railOpenWidth(size, labelOverflow, items)
     // The width the names are laid out at. A compact rail that widens on focus is handed Compact again the
     // moment it starts to close, and its rows measured at 84 squeezed the icons for the whole narrowing; the
     // last width with names stays until the rail is back in its capsule.

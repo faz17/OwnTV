@@ -804,6 +804,7 @@ fun OwnTVShell(
     // keeps the compact room, so nothing behind it moves).
     val widenDocked = navStyle == tv.own.owntv.core.settings.SettingsRepository.NavStyle.DOCKED && navSize == tv.own.owntv.core.settings.SettingsRepository.NavSize.COMPACT && navWiden != null && railFocused
     val railSize = if (widenDocked) navWiden ?: navSize else navSize
+    val dockedWidth = tv.own.owntv.features.shell.components.railOpenWidth(navSize, labelOverflow, visibleSections + MainSection.SEARCH + MainSection.MORE)
     val railState = when {
         widenDocked -> tv.own.owntv.features.shell.components.RailState.OPEN
         navStyle == tv.own.owntv.core.settings.SettingsRepository.NavStyle.DOCKED -> tv.own.owntv.features.shell.components.RailState.PINNED
@@ -1259,7 +1260,7 @@ fun OwnTVShell(
                             Modifier
                                 .padding(
                                     start = if (navStyle == tv.own.owntv.core.settings.SettingsRepository.NavStyle.DOCKED) {
-                                        tv.own.owntv.features.shell.components.railDockedReserve(navSize)
+                                        tv.own.owntv.features.shell.components.railDockedReserve(navSize, dockedWidth)
                                     } else 0.dp,
                                 )
                                 // ◀ with nothing further left in the content goes back to the rail, however the

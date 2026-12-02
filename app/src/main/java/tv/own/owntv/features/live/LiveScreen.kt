@@ -543,9 +543,9 @@ fun LiveScreen(
         onDispose { onEntryHook?.invoke(null) }
     }
     var autoInteraction by remember { mutableIntStateOf(0) }
-    LaunchedEffect(autoFullscreenSeconds, effectivePreview, channelPaneFocused, previewChannel?.id, categoriesOpen, autoInteraction, contextChannel, contextCategory, programmeDetails, catchupDetail) {
+    LaunchedEffect(autoFullscreenSeconds, previewEnabled, channelPaneFocused, previewChannel?.id, categoriesOpen, autoInteraction, contextChannel, contextCategory, programmeDetails, catchupDetail, channels.itemCount, externalPlayerOn) {
         val channel = previewChannel ?: return@LaunchedEffect
-        if (autoFullscreenSeconds <= 0 || !effectivePreview || !channelPaneFocused || categoriesOpen ||
+        if (autoFullscreenSeconds <= 0 || !previewEnabled || !channelPaneFocused || categoriesOpen ||
             contextChannel != null || contextCategory != null || programmeDetails != null || catchupDetail != null || externalPlayerOn) return@LaunchedEffect
         if (channels.itemSnapshotList.items.none { it.id == channel.id }) return@LaunchedEffect
         delay(autoFullscreenSeconds * 1000L)
