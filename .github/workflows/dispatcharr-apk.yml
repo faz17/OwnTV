@@ -54,6 +54,10 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Verify Core literal inventory
+        working-directory: OwnTV_Core
+        run: python3 tools/i18n/check_hardcoded_strings.py verify --bootstrap
+
       - name: Check Core tests
         working-directory: OwnTV_Core
         run: |
@@ -272,7 +276,10 @@ jobs:
           ERROR=""
           for file in OwnTV_Core/core-test.log OwnTV/tv-build.log; do
             if [ -f "$file" ]; then
-              ERROR=$(grep -E -m 1 '^e: |^error: |^FAILURE:|^> Task .*FAILED|^Execution failed for task|Unresolved reference' "$file" || true)
+              ERROR=$(grep -E -m 1 '^e: |^error: |^> Task .*FAILED|^Execution failed for task|Unresolved reference|^> Could not|^Could not' "$file" || true)
+              if [ -z "$ERROR" ]; then
+                ERROR=$(grep -A 2 -m 1 '^\* What went wrong:' "$file" | tail -n 1 || true)
+              fi
               if [ -n "$ERROR" ]; then break; fi
             fi
           done
@@ -287,6 +294,8 @@ jobs:
         with:
           name: OwnTV-Dispatcharr-build-reports
           path: |
+            OwnTV_Core/core-test.log
+            OwnTV/tv-build.log
             OwnTV_Core/core/build/reports/tests/**
             OwnTV_Core/player-core/build/reports/tests/**
             OwnTV/app/build/reports/**
