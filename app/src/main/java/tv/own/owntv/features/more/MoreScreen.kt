@@ -108,6 +108,7 @@ fun MoreScreen(
     focusSettingsOnEntry: Boolean = false,
     onSettingsFocused: () -> Unit = {},
     livePreview: (@Composable () -> Unit)? = null,
+    onSettingsPageVisible: (Boolean) -> Unit = {},
     vm: MoreCountsViewModel = koinViewModel(),
     settingsVm: SettingsViewModel = koinViewModel(),
     pinVm: SettingsPinViewModel = koinViewModel(),
@@ -121,6 +122,7 @@ fun MoreScreen(
     var chosen by rememberSaveable { mutableStateOf(MoreItem.SETTINGS) }
     // A guarded page left chosen on an earlier visit stays shut until the PIN is entered again.
     val selected by rememberUpdatedState(if (pinShut(chosen)) MoreItem.SETTINGS else chosen)
+    LaunchedEffect(selected) { onSettingsPageVisible(selected == MoreItem.SETTINGS) }
     val itemFocus = remember { MoreItem.entries.associateWith { FocusRequester() } }
     // What OK / ▶ focuses on the page: a fixed target, or the page's own choice (its first row).
     val pageTarget = remember { FocusRequester() }

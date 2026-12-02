@@ -438,7 +438,7 @@ private fun RailItem(
         radius = r,
         // At least 60, not exactly: with a large font size the name and its detail line need more, and a
         // fixed height cut the detail line off (#7.2).
-        modifier = modifier.then(if (open) Modifier.fillMaxWidth().heightIn(min = rowHeight) else Modifier.width(72.mpx).height(rowHeight)),
+        modifier = modifier.then(if (open) Modifier.fillMaxWidth().heightIn(min = rowHeight) else Modifier.width((iconSize + 12.mpx).coerceIn(58.mpx, 72.mpx)).height(rowHeight)),
         idle = if (active) Modifier.background(a.accent.copy(alpha = 0.14f), RoundedCornerShape(r)) else Modifier,
         contentAlignment = if (open) Alignment.CenterStart else Alignment.Center,
     ) { focused ->

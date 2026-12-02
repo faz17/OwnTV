@@ -77,7 +77,7 @@ fun NavigationSettingsPopup(
     var choice by remember { mutableStateOf<NavigationChoice?>(null) }
     var returnFocus by remember { mutableStateOf<FocusRequester?>(null) }
     val choiceFocus = remember { FocusRequester() }
-    val rowFocus = remember { List(8) { FocusRequester() } }
+    val rowFocus = remember { List(9) { FocusRequester() } }
     fun closeChoice() { choice = null }
     fun <T> choose(title: String, values: List<T>, labels: List<String>, current: T, row: Int, apply: (T) -> Unit) {
         returnFocus = rowFocus[row]
@@ -234,18 +234,15 @@ fun NavigationSettingsPopup(
             }
         }
         if (style == NavStyle.FLOATING) {
-            StagePopupOption(
-                title = stringResource(R.string.settings_nav_hide_after),
-                subtitle = stringResource(R.string.settings_nav_hide_after_desc),
-                value = if (hideAfterMs < 1000) {
-                    stringResource(R.string.settings_nav_hide_after_half)
-                } else {
-                    pluralStringResource(R.plurals.settings_nav_hide_after_seconds, hideAfterMs / 1000, hideAfterMs / 1000)
-                },
-                onClick = {
-                    val choices = NavHideAfter.CHOICES_MS
-                    onHideAfterMs(choices[(choices.indexOf(hideAfterMs) + 1) % choices.size])
-                },
+            val choices = NavHideAfter.CHOICES_MS
+            val names = choices.map { ms ->
+                if (ms < 1000) stringResource(R.string.settings_nav_hide_after_half)
+                else pluralStringResource(R.plurals.settings_nav_hide_after_seconds, ms / 1000, ms / 1000)
+            }
+            val title = stringResource(R.string.settings_nav_hide_after)
+            StagePopupOption(title = title, subtitle = stringResource(R.string.settings_nav_hide_after_desc),
+                value = names[choices.indexOf(hideAfterMs).coerceAtLeast(0)], modifier = Modifier.focusRequester(rowFocus[8]),
+                onClick = { choose(title, choices, names, hideAfterMs, 8, onHideAfterMs) },
                 leading = { OwnTVIcon(OwnTVIcon.CLOCK, StageColors.Text, Modifier.size(21.mpx)) },
             )
         }

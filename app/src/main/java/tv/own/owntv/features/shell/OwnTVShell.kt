@@ -254,6 +254,7 @@ fun OwnTVShell(
     var focusMoreSettings by remember { mutableStateOf(false) }
     var moreFromLive by remember { mutableStateOf(false) }
     var moreLiveChannel by remember { mutableStateOf<ChannelEntity?>(null) }
+    var moreSettingsVisible by remember { mutableStateOf(true) }
     val hideRailForMore = moreFromLive && (selectedSection == MainSection.MORE || selectedSection == MainSection.SETTINGS)
     LaunchedEffect(selectedSection) {
         if (selectedSection != MainSection.MORE && selectedSection != MainSection.SETTINGS) {
@@ -433,7 +434,7 @@ fun OwnTVShell(
     val browserRailCounts by liveVm.railCounts.collectAsStateWithLifecycle()
     val previewChannel by liveVm.previewChannel.collectAsStateWithLifecycle()
     val livePreviewAllowed by liveVm.livePreviewEnabled.collectAsStateWithLifecycle()
-    val showMoreLivePreview = moreFromLive && selectedSection == MainSection.MORE && livePreviewAllowed && moreLiveChannel != null && playerMode == PlayerMode.NONE
+    val showMoreLivePreview = moreFromLive && moreSettingsVisible && selectedSection == MainSection.MORE && livePreviewAllowed && moreLiveChannel != null && playerMode == PlayerMode.NONE
     val playerRecording by liveVm.playerRecording.collectAsStateWithLifecycle()
     val overlayProgrammes by liveVm.nowProgrammes.collectAsStateWithLifecycle()
     val overlayFavoriteIds by liveVm.favoriteIds.collectAsStateWithLifecycle()
@@ -1326,13 +1327,14 @@ fun OwnTVShell(
                             onEntryHook = { moreEntry = it },
                             focusSettingsOnEntry = focusMoreSettings,
                             onSettingsFocused = { focusMoreSettings = false },
+                            onSettingsPageVisible = { moreSettingsVisible = it },
                             livePreview = if (showMoreLivePreview) {
                                 {
                                     tv.own.owntv.player.ExoPreviewSurface(
                                         engine = liveVm.previewEngine,
                                         modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)
                                             .clip(RoundedCornerShape(14.dp)).background(Color.Black),
-                                        keepAwake = true,
+                                        keepAwake = true, autoFrameRate = false,
                                     )
                                 }
                             } else null,
@@ -2173,6 +2175,7 @@ fun OwnTVShell(
                             onOpenMore = {
                                 moreLiveChannel = liveVm.playingChannel
                                 moreFromLive = true
+                                moreSettingsVisible = true
                                 exitPlayer()
                                 restoreFocus = false
                                 focusedLayer = ShellLayer.CONTENT
