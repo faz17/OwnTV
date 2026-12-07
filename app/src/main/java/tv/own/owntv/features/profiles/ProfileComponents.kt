@@ -121,6 +121,10 @@ internal fun ProfileEditorDialog(
     onClearPicture: (() -> Unit)? = null,
     allowDownloads: Boolean? = null,
     onAllowDownloads: (Boolean) -> Unit = {},
+    playlistOptions: List<Pair<Long, String>> = emptyList(),
+    selectedPlaylists: Set<Long> = emptySet(),
+    onPlaylistToggle: (Long, Boolean) -> Unit = { _, _ -> },
+    playlistsReady: Boolean = true,
 ) {
     var name by remember { mutableStateOf(initial?.name ?: "") }
     var downloads by remember(allowDownloads) { mutableStateOf(allowDownloads ?: true) }
@@ -146,7 +150,7 @@ internal fun ProfileEditorDialog(
                     if (allowDownloads != null && downloads != allowDownloads) onAllowDownloads(downloads)
                     onConfirm(name, avatarId, isKids, if (removePin) "" else pin.takeIf { it.isNotBlank() }, pendingPicture)
                 },
-                enabled = name.isNotBlank() && !nameTaken && (removePin || pin.isEmpty() || pin.length >= 4),
+                enabled = playlistsReady && name.isNotBlank() && !nameTaken && (removePin || pin.isEmpty() || pin.length >= 4),
             )
         },
     ) {
@@ -193,6 +197,13 @@ internal fun ProfileEditorDialog(
         ToggleRow(label = stringResource(R.string.profiles_kids), desc = stringResource(R.string.profiles_kids_description), checked = isKids) { isKids = it }
         if (allowDownloads != null) {
             ToggleRow(label = stringResource(R.string.profiles_allow_downloads), desc = stringResource(R.string.profiles_allow_downloads_description), checked = downloads) { downloads = it }
+        }
+        if (playlistOptions.isNotEmpty()) {
+            tv.own.owntv.ui.stage.StagePopupDivider()
+            tv.own.owntv.ui.stage.StagePopupLabel(stringResource(R.string.settings_playlists))
+            playlistOptions.forEach { (id, label) ->
+                ToggleRow(label = label, desc = "", checked = id in selectedPlaylists) { onPlaylistToggle(id, it) }
+            }
         }
         if (initial?.pinHash != null) {
             ToggleRow(label = stringResource(R.string.profiles_remove_pin), desc = stringResource(R.string.profiles_no_pin), checked = removePin) { removePin = it }

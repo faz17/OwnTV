@@ -11,6 +11,8 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.alpha
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -507,7 +509,10 @@ internal fun BottomBar(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
                     row.forEach { control ->
                         key(control) {
-                            Box(Modifier.focusRequester(focus.getValue(control))
+                            Box(Modifier
+                                .alpha(if (moving != null && moving != control) 0.45f else 1f)
+                                .then(if (moving == control) Modifier.background(hudAccent.copy(alpha = 0.24f), RoundedCornerShape(12.dp)).border(2.dp, hudAccent, RoundedCornerShape(12.dp)) else Modifier)
+                                .focusRequester(focus.getValue(control))
                                 .onPreviewKeyEvent { e ->
                                     if (moving != control) return@onPreviewKeyEvent false
                                     if (isPlayerOkKey(e.key)) {
@@ -533,6 +538,11 @@ internal fun BottomBar(
                                     }
                                     true
                                 }) {
+                                if (moving == control) {
+                                    Text("‹", modifier = Modifier.align(Alignment.CenterStart), color = hudAccent, fontSize = 22.sp)
+                                    Text("›", modifier = Modifier.align(Alignment.CenterEnd), color = hudAccent, fontSize = 22.sp)
+                                }
+                                Box(Modifier.padding(horizontal = if (moving == control) 12.dp else 0.dp)) {
                                 CompositionLocalProvider(LocalHudMoveAction provides {
                                     if (moving == null) {
                                         draft = savedOrder
@@ -668,6 +678,7 @@ internal fun BottomBar(
 
                                         PlayerControl.BRIGHTNESS, PlayerControl.CHANNEL_LIST -> Unit
                                     }
+                                }
                                 }
                             }
                         }

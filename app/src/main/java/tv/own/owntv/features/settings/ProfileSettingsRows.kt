@@ -127,9 +127,17 @@ internal fun ProfileSettingsRows() {
     )
 
     if (creating) {
+        val choices by androidx.compose.runtime.produceState<List<Pair<tv.own.owntv.core.database.entity.SourceEntity, Boolean>>?>(null) {
+            value = vm.playlistChoices(null)
+        }
+        var selected by remember { mutableStateOf(emptySet<Long>()) }
         ProfileEditorDialog(
+            playlistOptions = choices.orEmpty().map { it.first.id to it.first.name },
+            selectedPlaylists = selected,
+            onPlaylistToggle = { id, checked -> selected = if (checked) selected + id else selected - id },
+            playlistsReady = choices != null,
             initial = null,
-            onConfirm = { name, avatarId, isKids, pin, picture -> vm.create(name, avatarId, isKids, pin, defaultProfileName, picture); creating = false },
+            onConfirm = { name, avatarId, isKids, pin, picture -> vm.create(name, avatarId, isKids, pin, defaultProfileName, picture, playlistIds = selected); creating = false },
             onDismiss = { creating = false },
             // Names must stay unique (backup restore matches profiles by name).
             takenNames = profiles.map { it.name.trim().lowercase() }.toSet(),
@@ -137,9 +145,17 @@ internal fun ProfileSettingsRows() {
     }
     editing?.let { p ->
         val allowDownloads by remember(p.id) { vm.downloadsAllowed(p.id) }.collectAsStateWithLifecycle(null)
+        val choices by androidx.compose.runtime.produceState<List<Pair<tv.own.owntv.core.database.entity.SourceEntity, Boolean>>?>(null, p.id) {
+            value = vm.playlistChoices(p.id)
+        }
+        var selected by remember(p.id, choices) { mutableStateOf(choices.orEmpty().filter { it.second }.map { it.first.id }.toSet()) }
         ProfileEditorDialog(
+            playlistOptions = choices.orEmpty().map { it.first.id to it.first.name },
+            selectedPlaylists = selected,
+            onPlaylistToggle = { id, checked -> selected = if (checked) selected + id else selected - id },
+            playlistsReady = choices != null,
             initial = p,
-            onConfirm = { name, avatarId, isKids, pin, _ -> vm.edit(p, name, avatarId, isKids, pin); editing = null },
+            onConfirm = { name, avatarId, isKids, pin, _ -> vm.edit(p, name, avatarId, isKids, pin, playlistIds = selected); editing = null },
             onDismiss = { editing = null },
             takenNames = profiles.filter { it.id != p.id }.map { it.name.trim().lowercase() }.toSet(),
             // From the live list, not [p]: [p] is the row as it was when the dialog opened, and a

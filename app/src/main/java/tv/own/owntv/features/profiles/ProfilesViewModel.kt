@@ -78,9 +78,11 @@ class ProfilesViewModel(
      * so they immediately have content; favorites/history stay per-profile. [picture], when the user
      * chose one, is stored once the profile exists — before that there is no id to store it under.
      */
-    fun create(name: String, avatarId: Int, isKids: Boolean, pin: String?, defaultName: String, picture: java.io.File? = null, onCreated: (Long) -> Unit = {}) {
+    suspend fun playlistChoices(profileId: Long?) = manager.playlistChoices(profileId)
+
+    fun create(name: String, avatarId: Int, isKids: Boolean, pin: String?, defaultName: String, picture: java.io.File? = null, playlistIds: Set<Long> = emptySet(), onCreated: (Long) -> Unit = {}) {
         viewModelScope.launch {
-            val id = manager.create(name, avatarId, isKids, pin, defaultName)
+            val id = manager.create(name, avatarId, isKids, pin, defaultName, playlistIds)
             if (picture != null) setPictureNow(id, picture)
             onCreated(id)
         }
@@ -107,8 +109,11 @@ class ProfilesViewModel(
      * Edits the row as it is now, not [profile]: a picture chosen while the dialog was open has
      * already been written, and the dialog's copy would put the old one back.
      */
-    fun edit(profile: ProfileEntity, name: String, avatarId: Int, isKids: Boolean, pin: String?) {
-        viewModelScope.launch { manager.edit(profileDao.getById(profile.id) ?: profile, name, avatarId, isKids, pin) }
+    fun edit(profile: ProfileEntity, name: String, avatarId: Int, isKids: Boolean, pin: String?, playlistIds: Set<Long>? = null) {
+        viewModelScope.launch {
+            if (playlistIds != null) manager.setPlaylists(profile.id, playlistIds)
+            manager.edit(profileDao.getById(profile.id) ?: profile, name, avatarId, isKids, pin)
+        }
     }
 
     fun rename(profile: ProfileEntity, name: String) {
