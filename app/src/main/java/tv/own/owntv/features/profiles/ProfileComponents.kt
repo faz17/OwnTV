@@ -202,7 +202,7 @@ internal fun ProfileEditorDialog(
             tv.own.owntv.ui.stage.StagePopupDivider()
             tv.own.owntv.ui.stage.StagePopupLabel(stringResource(R.string.settings_playlists))
             playlistOptions.forEach { (id, label) ->
-                ToggleRow(label = label, desc = "", checked = id in selectedPlaylists) { onPlaylistToggle(id, it) }
+                ToggleRow(label = label, desc = stringResource(R.string.settings_playlists), checked = id in selectedPlaylists) { onPlaylistToggle(id, it) }
             }
         }
         if (initial?.pinHash != null) {
