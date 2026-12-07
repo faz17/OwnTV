@@ -111,6 +111,7 @@ class HudDispatcharrSources(
     val load: (suspend () -> tv.own.owntv.core.dispatcharr.DispatcharrApi.ChannelSources)? = null,
     val onPick: (suspend (Int) -> Unit)? = null,
     val unavailable: Boolean = false,
+    val selectActive: Boolean = false,
 )
 
 class HudSources(
@@ -476,21 +477,22 @@ fun PlayerHud(
 
     LaunchedEffect(forceShow) { if (forceShow) controlsVisible = true }
     LaunchedEffect(controlsVisible, player) { if (controlsVisible) player.refreshStreamChips() }
-    val trackBitrate = showInfo || controlsVisible
-    DisposableEffect(trackBitrate, player) {
-        if (trackBitrate) player.refreshStreamChips()
-        player.setBitrateTrackingEnabled(trackBitrate)
+    DisposableEffect(player) {
+        player.refreshStreamChips()
+        player.setBitrateTrackingEnabled(true)
         onDispose { player.setBitrateTrackingEnabled(false) }
     }
     val bitrateResources = androidx.compose.ui.platform.LocalContext.current.resources
-    val bitrateChip by produceState<String?>(null, player, controlsVisible, bitrateResources) {
+    val bitrateMeta by player.currentMeta.collectAsStateWithLifecycle()
+    val bitrateChip by produceState<String?>(null, player, sources?.playingId, bitrateMeta.title, bitrateResources) {
         value = null
-        while (controlsVisible) {
-            value = runCatching {
+        while (true) {
+            val sample = runCatching {
                 player.streamInfo().firstOrNull { it.label == StreamInfoLabel.BITRATE }
                     ?.value?.let { it as? StreamInfoValue.Bitrate }
                     ?.takeIf { it.bitsPerSecond > 0 }?.displayText(bitrateResources)
             }.getOrNull()
+            if (sample != null) value = sample
             delay(1500)
         }
     }

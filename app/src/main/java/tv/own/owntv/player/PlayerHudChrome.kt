@@ -14,6 +14,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.zIndex
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -511,6 +513,8 @@ internal fun BottomBar(
                     row.forEach { control ->
                         key(control) {
                             Box(Modifier
+                                .zIndex(if (moving == control) 1f else 0f)
+                                .scale(if (moving == control) 1.12f else 1f)
                                 .alpha(if (moving != null && moving != control) 0.45f else 1f)
                                 .then(if (moving == control) Modifier.background(hudAccent.copy(alpha = 0.24f), RoundedCornerShape(12.dp)).border(2.dp, hudAccent, RoundedCornerShape(12.dp)) else Modifier)
                                 .focusRequester(focus.getValue(control))

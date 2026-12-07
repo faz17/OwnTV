@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import tv.own.owntv.core.database.dao.ProfileDao
@@ -49,6 +50,7 @@ class ProfilesViewModel(
     // fresh install or a restore/recovery window; treating both as the same value let MainActivity
     // enter the shell while Room was still deciding whether the active profile was PIN-locked.
     val profileState: StateFlow<ProfileLoadState> = profileDao.observeAll()
+        .onStart { manager.repairInheritedPlaylistLinks() }
         .map<List<ProfileEntity>, ProfileLoadState> { ProfileLoadState.Loaded(it) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, ProfileLoadState.Loading)
 

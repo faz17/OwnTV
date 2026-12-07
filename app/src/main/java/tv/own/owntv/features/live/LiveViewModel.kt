@@ -1271,6 +1271,7 @@ class LiveViewModel(
 
     /** In-pane preview playback (no history) — triggered by the UI after the focus settles. */
     fun playPreview(channel: ChannelEntity) {
+        if (channel.sourceId !in ctx.value.sourceIds) return
         // A docked live player owns the audio and stream. Never start a muted preview
         // behind it when browsing returns to the Live TV list.
         if (miniOpen) return
@@ -1880,7 +1881,12 @@ class LiveViewModel(
     }
 
     /** [ensurePlaying] without forgetting the zap press: the tune a CH+/- step opens, timed from that press. */
-    private fun startTune(channel: ChannelEntity) {
+    fun watchFromSource(channel: ChannelEntity) {
+        zapList.armFor(channel)
+        startTune(channel, forceInternal = true)
+    }
+
+    private fun startTune(channel: ChannelEntity, forceInternal: Boolean = false) {
         zapList.cancelPendingRebuild()
         // A deliberate pick supersedes a CH+/- step still waiting out its delay — otherwise the deferred
         // tune would land half a second later and drag the user off the channel they just chose.
@@ -1891,7 +1897,7 @@ class LiveViewModel(
         live.expectPromotion(channel)
         // The controller's one tune job: a quicker second pick cancels the first wherever it has
         // got to, so two picks can no longer finish in the wrong order.
-        live.launch { playChannel(channel) }
+        live.launch { playChannel(channel, forceInternal) }
     }
 
     private suspend fun getSource(sourceId: Long): tv.own.owntv.core.database.entity.SourceEntity? =
@@ -1900,14 +1906,15 @@ class LiveViewModel(
     /** Internal playback: the canonical ExoPlayer / mpv / Stalker / history side-effects for a
      *  channel. Direct-tune's background rebuild path calls this without cancelling the rebuild
      *  so the in-flight rebuild it owns isn't killed by its own play. */
-    private suspend fun playChannel(channel: ChannelEntity) {
+    private suspend fun playChannel(channel: ChannelEntity, forceInternal: Boolean = false) {
         val pid = currentProfileId() ?: return
+        if (channel.sourceId !in tv.own.owntv.core.repository.activeSourceIds(settings, sourceDao, pid, MediaType.LIVE)) return
         if (!tv.own.owntv.core.content.AdultCategoryClassifier.allows(pid, channel.categoryId, profileDao, categoryDao) || customize.sealsCategory(pid, channel.categoryId)) return
         // Live TV set to play externally: hand the channel over instead of tuning an in-app engine.
         // History is still recorded, so the channel shows up in History/Recently watched either way.
         // A protected channel stays in-app whatever this setting says: no standard intent extra
         // carries a licence URL, so the external player would open it and fail immediately.
-        if (externalPlayerOn.value && channel.drmConfig == null) { playExternal(channel); return }
+        if (!forceInternal && externalPlayerOn.value && channel.drmConfig == null) { playExternal(channel); return }
         tuned(channel)
         clearTimeshift() // normal live = not timeshifted
         _catchupActive.value = false // tuning live ends any archive playback the HUD was showing

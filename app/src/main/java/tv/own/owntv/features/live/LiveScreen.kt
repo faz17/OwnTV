@@ -243,6 +243,8 @@ fun LiveScreen(
         mutableStateOf<Pair<ChannelEntity, tv.own.owntv.core.database.entity.EpgProgrammeEntity>?>(null)
     }
     var contextChannel by remember { mutableStateOf<ChannelEntity?>(null) } // long-press quick menu
+    var sourcePickerFor by remember { mutableStateOf<ChannelEntity?>(null) }
+    val channelVersions: tv.own.owntv.core.live.ChannelVersions = koinInject()
     // Multiview: whether the menu offers it at all, how many tiles the grid has, and the confirmation
     // after a channel is kept (null = nothing to say).
     val liveSettings = koinInject<tv.own.owntv.core.settings.SettingsRepository>()
@@ -338,7 +340,7 @@ fun LiveScreen(
         contextMenuOpen = false
         // A follow-up dialog (rename / match EPG / catch-up / move) grabs focus itself — only restore
         // for plain closes (Cancel, Favourite, Hide, Close). Those dialogs restore on their own close.
-        if (renaming != null || matchingEpg != null || offsettingEpg != null || catchupChannel != null || schedulingChannel != null || enteringMoveMode ||
+        if (sourcePickerFor != null || renaming != null || matchingEpg != null || offsettingEpg != null || catchupChannel != null || schedulingChannel != null || enteringMoveMode ||
             moveItem != null || creatingCategory
         ) return@LaunchedEffect
         restoreToContextRow()
@@ -543,10 +545,10 @@ fun LiveScreen(
         onDispose { onEntryHook?.invoke(null) }
     }
     var autoInteraction by remember { mutableIntStateOf(0) }
-    LaunchedEffect(autoFullscreenSeconds, previewEnabled, channelPaneFocused, previewChannel?.id, categoriesOpen, autoInteraction, contextChannel, contextCategory, programmeDetails, catchupDetail, channels.itemCount, externalPlayerOn) {
+    LaunchedEffect(autoFullscreenSeconds, previewEnabled, channelPaneFocused, previewChannel?.id, categoriesOpen, autoInteraction, contextChannel, sourcePickerFor, contextCategory, programmeDetails, catchupDetail, channels.itemCount, externalPlayerOn) {
         val channel = previewChannel ?: return@LaunchedEffect
         if (autoFullscreenSeconds <= 0 || !previewEnabled || !channelPaneFocused || categoriesOpen ||
-            contextChannel != null || contextCategory != null || programmeDetails != null || catchupDetail != null || externalPlayerOn) return@LaunchedEffect
+            contextChannel != null || sourcePickerFor != null || contextCategory != null || programmeDetails != null || catchupDetail != null || externalPlayerOn) return@LaunchedEffect
         if (channels.itemSnapshotList.items.none { it.id == channel.id }) return@LaunchedEffect
         delay(autoFullscreenSeconds * 1000L)
         onAutoFullscreenConsumed()
@@ -1069,6 +1071,7 @@ fun LiveScreen(
             onScheduleRecord = { schedulingChannel = ch; contextChannel = null },
             onDetails = { programmeDay = 0; programmeDetails = ch; contextChannel = null },
             onPlayExternal = { vm.playExternal(ch); contextChannel = null },
+            onPlayFromSource = { sourcePickerFor = ch; contextChannel = null },
             // Only offered once Multiview is switched on. Adding is silent apart from the toast: the
             // grid opens when the user plays a channel, which is the gesture that says "now".
             onAddToMultiview = if (multiviewEnabled) {
@@ -1102,6 +1105,39 @@ fun LiveScreen(
             onRemoveFromCategory = (selectedKey as? LiveKey.Custom)?.let { k -> { vm.removeFromCustomCategory(ch, k); contextChannel = null } },
             onDismiss = { contextChannel = null },
         )
+    }
+
+    sourcePickerFor?.let { channel ->
+        val sourceOptions = remember(channel.id, channel.streamUrl) {
+            val api = vm.dispatcharrDvrApi()
+            val origin = vm.dispatcharrOrigin()
+            val supported = origin != null && (
+                tv.own.owntv.core.dispatcharr.DispatcharrChannelUrls.parseForServer(channel.streamUrl, origin) != null ||
+                tv.own.owntv.core.dispatcharr.DispatcharrXtreamChannelUrls.parseForServer(channel.streamUrl, origin) != null
+            )
+            val remote = if (api != null && supported) tv.own.owntv.player.HudDispatcharrSources(
+                load = { api.sourcesFor(channel.streamUrl) },
+                onPick = { streamId ->
+                    vm.watchFromSource(channel)
+                    api.switch(channel.streamUrl, streamId, waitForActive = true)
+                    sourcePickerFor = null
+                    onFullscreen()
+                },
+                selectActive = true,
+            ) else null
+            tv.own.owntv.player.HudSources(
+                load = { channelVersions.of(channel) },
+                playingId = -1L,
+                onPick = { vm.watchFromSource(it); onFullscreen() },
+                dispatcharr = remote,
+            )
+        }
+        tv.own.owntv.player.SourcesDialog(sourceOptions, onDismiss = {
+            if (sourcePickerFor != null) {
+                sourcePickerFor = null
+                scope.launch { restoreToContextRow() }
+            }
+        })
     }
 
     val scheduledDay = tv.own.owntv.ui.format.rememberBestDateFormatter("EEEMMMd")
@@ -1227,6 +1263,7 @@ private fun ChannelContextMenu(
     onRecord: () -> Unit,
     onScheduleRecord: () -> Unit,
     onPlayExternal: () -> Unit,
+    onPlayFromSource: () -> Unit,
     // Null unless Multiview is switched on: keep this channel for the grid.
     onAddToMultiview: (() -> Unit)?,
     onMove: () -> Unit,
@@ -1260,6 +1297,7 @@ private fun ChannelContextMenu(
         }
         // Always offered, regardless of the Live TV external-player default — this is the per-channel
         // escape hatch for a stream neither in-app engine can open (same as Movies/Series/Downloads).
+        add(MenuAction("play_source", stringResource(R.string.content_play_from_source), OwnTVIcon.EXTERNAL, group = watch, onClick = onPlayFromSource))
         add(MenuAction("play_external", stringResource(R.string.content_play_external_short), OwnTVIcon.EXTERNAL, group = watch, onClick = onPlayExternal))
         add(MenuAction("favourite", if (isFavorite) stringResource(R.string.content_remove_favourite) else stringResource(R.string.content_add_favourite), OwnTVIcon.FAVORITE, group = chan, onClick = onToggleFavorite))
         add(MenuAction("rename", stringResource(R.string.content_rename), OwnTVIcon.PENCIL, group = chan, onClick = onRename))

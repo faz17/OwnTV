@@ -450,7 +450,7 @@ internal fun SourcesDialog(sources: HudSources, onDismiss: () -> Unit) {
                         modifier = if (index == activeStreamIndex) Modifier.focusRequester(focus) else Modifier,
                         leading = { focused -> tv.own.owntv.ui.stage.StagePopupRadio(active, focused) },
                         onClick = {
-                            if (!active && switchingStreamId == null) {
+                            if ((!active || dispatcharr.selectActive) && switchingStreamId == null) {
                                 switchingStreamId = source.id
                                 switchError = false
                                 scope.launch {
