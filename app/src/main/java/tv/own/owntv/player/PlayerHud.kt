@@ -476,10 +476,23 @@ fun PlayerHud(
 
     LaunchedEffect(forceShow) { if (forceShow) controlsVisible = true }
     LaunchedEffect(controlsVisible, player) { if (controlsVisible) player.refreshStreamChips() }
-    DisposableEffect(showInfo, player) {
-        if (showInfo) player.refreshStreamChips()
-        player.setBitrateTrackingEnabled(showInfo)
+    val trackBitrate = showInfo || controlsVisible
+    DisposableEffect(trackBitrate, player) {
+        if (trackBitrate) player.refreshStreamChips()
+        player.setBitrateTrackingEnabled(trackBitrate)
         onDispose { player.setBitrateTrackingEnabled(false) }
+    }
+    val bitrateResources = androidx.compose.ui.platform.LocalContext.current.resources
+    val bitrateChip by produceState<String?>(null, player, controlsVisible, bitrateResources) {
+        value = null
+        while (controlsVisible) {
+            value = runCatching {
+                player.streamInfo().firstOrNull { it.label == StreamInfoLabel.BITRATE }
+                    ?.value?.let { it as? StreamInfoValue.Bitrate }
+                    ?.takeIf { it.bitsPerSecond > 0 }?.displayText(bitrateResources)
+            }.getOrNull()
+            delay(1500)
+        }
     }
     LaunchedEffect(controlsVisible, wakeTick, forceShow, inert, movingControls) {
         // Don't auto-hide under an overlay — hiding is what triggers the catch-all focus grab below.
@@ -757,7 +770,7 @@ fun PlayerHud(
             // used to be drawn twice (here and in a floating card below), with the guide stranded on the
             // right edge — that space belongs to the history list now.
             TopBar(
-                player, isLive, listOfNotNull(engineChip) + streamChips.ifEmpty { listOfNotNull(videoRes) }, duration, onBack,
+                player, isLive, listOfNotNull(engineChip, bitrateChip) + streamChips.ifEmpty { listOfNotNull(videoRes) }, duration, onBack,
                 modifier = Modifier.align(Alignment.TopStart),
                 below = matchLine,
                 activeSourceName = activeSourceName,

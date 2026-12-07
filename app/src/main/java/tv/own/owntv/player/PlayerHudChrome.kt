@@ -13,6 +13,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.rotate
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -539,8 +540,8 @@ internal fun BottomBar(
                                     true
                                 }) {
                                 if (moving == control) {
-                                    Text("‹", modifier = Modifier.align(Alignment.CenterStart), color = hudAccent, fontSize = 22.sp)
-                                    Text("›", modifier = Modifier.align(Alignment.CenterEnd), color = hudAccent, fontSize = 22.sp)
+                                    OwnTVIcon(OwnTVIcon.CHEVRON, hudAccent, Modifier.align(Alignment.CenterStart).size(12.dp).rotate(180f))
+                                    OwnTVIcon(OwnTVIcon.CHEVRON, hudAccent, Modifier.align(Alignment.CenterEnd).size(12.dp))
                                 }
                                 Box(Modifier.padding(horizontal = if (moving == control) 12.dp else 0.dp)) {
                                 CompositionLocalProvider(LocalHudMoveAction provides {
