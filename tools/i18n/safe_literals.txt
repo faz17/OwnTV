@@ -148,6 +148,7 @@
 1	preference-key	app/src/main/java/tv/own/owntv/features/live/LiveScreen.kt	move
 1	preference-key	app/src/main/java/tv/own/owntv/features/live/LiveScreen.kt	move_to_category
 1	preference-key	app/src/main/java/tv/own/owntv/features/live/LiveScreen.kt	play_external
+1	preference-key	app/src/main/java/tv/own/owntv/features/live/LiveScreen.kt	play_source
 1	technical	app/src/main/java/tv/own/owntv/features/live/LiveScreen.kt	programme_details
 1	technical	app/src/main/java/tv/own/owntv/features/live/LiveScreen.kt	record
 1	preference-key	app/src/main/java/tv/own/owntv/features/live/LiveScreen.kt	remove_from_category
