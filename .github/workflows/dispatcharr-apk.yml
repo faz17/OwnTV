@@ -56,7 +56,9 @@ jobs:
 
       - name: Verify Core literal inventory
         working-directory: OwnTV_Core
-        run: python3 tools/i18n/check_hardcoded_strings.py verify --bootstrap
+        run: |
+          set -o pipefail
+          python3 tools/i18n/check_hardcoded_strings.py verify --bootstrap 2>&1 | tee core-i18n.log
 
       - name: Check Core tests
         working-directory: OwnTV_Core
@@ -286,11 +288,11 @@ jobs:
                   if case.find("failure") is not None or case.find("error") is not None:
                       print(case.get("classname", "").split(".")[-1] + "." + case.get("name", "") + " FAILED")
                       raise SystemExit
-          for p in [Path("OwnTV_Core/core-test.log"), Path("OwnTV/tv-build.log")]:
+          for p in [Path("OwnTV_Core/core-i18n.log"), Path("OwnTV_Core/core-test.log"), Path("OwnTV/tv-build.log")]:
               if not p.exists():
                   continue
               lines = p.read_text(errors="replace").splitlines()
-              for pattern in [r"^\s*e: ", r"^\s*error: ", r"UNCLASSIFIED|STALE CLASSIFICATION", r"^\s*.* > .* FAILED", r"^\s*> Task .*FAILED", r"^\s*Execution failed for task", r"^\s*> Could not", r"^\s*Could not"]:
+              for pattern in [r"^\s*e: ", r"^\s*error: ", r"UNCLASSIFIED|STALE CLASSIFICATION|unclassified|stale classification|literal inventory failed", r"^\s*.* > .* FAILED", r"^\s*> Task .*FAILED", r"^\s*Execution failed for task", r"^\s*> Could not", r"^\s*Could not"]:
                   for line in lines:
                       if re.search(pattern, line):
                           print(re.sub(r"file://[^ ]*/(src/[^ ]+)", r"\1", line).strip())
@@ -312,6 +314,7 @@ jobs:
         with:
           name: OwnTV-Dispatcharr-build-reports
           path: |
+            OwnTV_Core/core-i18n.log
             OwnTV_Core/core-test.log
             OwnTV/tv-build.log
             OwnTV_Core/core/build/reports/tests/**
