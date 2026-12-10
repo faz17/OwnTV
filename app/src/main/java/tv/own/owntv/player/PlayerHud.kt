@@ -326,12 +326,15 @@ fun PlayerHud(
     val activeSourceError = stringResource(R.string.dispatcharr_hud_error)
     val sourceNameSeparator = stringResource(R.string.content_metadata_separator)
     val activeSourceName by produceState<String?>(
-        null, showInfo, sources?.dispatcharr, dialog,
+        null, controlsVisible, sources?.dispatcharr, dialog,
     ) {
-        if (!showInfo || dialog != HudDialog.NONE) return@produceState
+        if (!controlsVisible || dialog != HudDialog.NONE) return@produceState
         val fetch = sources?.dispatcharr?.load ?: return@produceState
         value = runCatching { activeDispatcharrSourceName(fetch(), sourceNameSeparator) }
             .fold(onSuccess = { it ?: activeSourceUnknown }, onFailure = { activeSourceError })
+    }
+    val sourceBadge = activeSourceName?.takeIf { it.isNotBlank() }?.let {
+        stringResource(R.string.dispatcharr_hud_source, it)
     }
     // Used only by "Report this stream", which writes the current readout into the playback log.
     val reportContext = androidx.compose.ui.platform.LocalContext.current
@@ -477,11 +480,25 @@ fun PlayerHud(
 
     LaunchedEffect(forceShow) { if (forceShow) controlsVisible = true }
     LaunchedEffect(controlsVisible, player) { if (controlsVisible) player.refreshStreamChips() }
-    // Measured bitrate belongs to the technical-info panel: sample only while that panel is open.
-    DisposableEffect(player, showInfo) {
+    // The top-bar bitrate is measured only while the player HUD is visible; the setting still gates tracking.
+    DisposableEffect(player, controlsVisible) {
         player.refreshStreamChips()
-        player.setBitrateTrackingEnabled(showInfo)
+        player.setBitrateTrackingEnabled(controlsVisible)
         onDispose { player.setBitrateTrackingEnabled(false) }
+    }
+    val bitrateResources = androidx.compose.ui.platform.LocalContext.current.resources
+    val bitrateChip by produceState<String?>(null, player, controlsVisible, sources?.playingId) {
+        value = null
+        if (!controlsVisible) return@produceState
+        while (true) {
+            val sample = runCatching {
+                player.streamInfo().firstOrNull { it.label == StreamInfoLabel.BITRATE }
+                    ?.value?.let { it as? StreamInfoValue.Bitrate }
+                    ?.takeIf { it.bitsPerSecond > 0 }?.displayText(bitrateResources)
+            }.getOrNull()
+            if (sample != null) value = sample
+            delay(1500)
+        }
     }
     LaunchedEffect(controlsVisible, wakeTick, forceShow, inert, movingControls) {
         // Don't auto-hide under an overlay — hiding is what triggers the catch-all focus grab below.
@@ -696,7 +713,6 @@ fun PlayerHud(
             // Sits clear of the taller unified top strip (logo + guide) rather than under a title row.
             StreamInfoOverlay(
                 player,
-                activeSourceName = activeSourceName,
                 modifier = Modifier.align(Alignment.TopEnd).padding(top = 112.dp, end = 20.dp),
             )
         }
@@ -763,7 +779,9 @@ fun PlayerHud(
             // used to be drawn twice (here and in a floating card below), with the guide stranded on the
             // right edge — that space belongs to the history list now.
             TopBar(
-                player, isLive, listOfNotNull(engineChip) + streamChips.ifEmpty { listOfNotNull(videoRes) }, duration, onBack,
+                player, isLive,
+                listOfNotNull(engineChip) + streamChips.ifEmpty { listOfNotNull(videoRes) } + listOfNotNull(bitrateChip, sourceBadge),
+                duration, onBack,
                 modifier = Modifier.align(Alignment.TopStart),
                 below = matchLine,
                 trailing = if (error == null) liveEpgCard else null,

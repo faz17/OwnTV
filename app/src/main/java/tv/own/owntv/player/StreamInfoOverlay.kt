@@ -30,16 +30,11 @@ import tv.own.owntv.R
 
 /**
  * Non-interactive technical readout for the current stream (codec, resolution, HDR, bitrate, decoder, audio,
- * buffer, source). Reads [PlaybackEngine.streamInfo] live — re-polled once a second so bitrate/buffer update.
- * When Dispatcharr supplies an upstream name, it replaces the raw URL in the Source row. Works on mpv and
- * ExoPlayer and is toggled from the player's info button.
+ * buffer, source). Reads [PlaybackEngine.streamInfo] live — re-polled once a second so bitrate/buffer update
+ * — and works on whichever engine is playing (mpv or ExoPlayer). Toggled from the player's info button.
  */
 @Composable
-fun StreamInfoOverlay(
-    player: PlaybackEngine,
-    activeSourceName: String? = null,
-    modifier: Modifier = Modifier,
-) {
+fun StreamInfoOverlay(player: PlaybackEngine, modifier: Modifier = Modifier) {
     // Starts empty and is filled by the effect below: the mpv read now happens on the player's own
     // executor, so there is nothing to read synchronously during composition.
     var rows by remember { mutableStateOf(emptyList<StreamInfoRow>()) }
@@ -50,11 +45,6 @@ fun StreamInfoOverlay(
     }
     if (rows.isEmpty()) return
     val res = LocalResources.current
-    val displayRows = rows.map { row ->
-        if (row.label == StreamInfoLabel.SOURCE && !activeSourceName.isNullOrBlank()) {
-            row.copy(value = StreamInfoValue.Raw(activeSourceName))
-        } else row
-    }
 
     Column(
         modifier = modifier
@@ -70,7 +60,7 @@ fun StreamInfoOverlay(
             fontWeight = FontWeight.Bold,
         )
         Spacer(Modifier.width(2.dp))
-        displayRows.forEach { row ->
+        rows.forEach { row ->
             Row(modifier = Modifier.fillMaxWidth().padding(top = 5.dp)) {
                 Text(
                     stringResource(row.label.titleRes),
