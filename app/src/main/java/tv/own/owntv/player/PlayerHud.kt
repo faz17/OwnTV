@@ -500,6 +500,10 @@ fun PlayerHud(
             delay(1500)
         }
     }
+    // One single technical row: engine, stream chips (including resolution), measured bitrate, active upstream.
+    val topBarChips = listOfNotNull(engineChip) +
+        streamChips.ifEmpty { listOfNotNull(videoRes) } +
+        listOfNotNull(bitrateChip, sourceBadge)
     LaunchedEffect(controlsVisible, wakeTick, forceShow, inert, movingControls) {
         // Don't auto-hide under an overlay — hiding is what triggers the catch-all focus grab below.
         if (controlsVisible && !forceShow && !inert && !movingControls) { delay(4500); controlsVisible = false }
@@ -780,7 +784,7 @@ fun PlayerHud(
             // right edge — that space belongs to the history list now.
             TopBar(
                 player, isLive,
-                listOfNotNull(engineChip) + streamChips.ifEmpty { listOfNotNull(videoRes) } + listOfNotNull(bitrateChip, sourceBadge),
+                topBarChips,
                 duration, onBack,
                 modifier = Modifier.align(Alignment.TopStart),
                 below = matchLine,
