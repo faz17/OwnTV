@@ -326,9 +326,9 @@ fun PlayerHud(
     val activeSourceError = stringResource(R.string.dispatcharr_hud_error)
     val sourceNameSeparator = stringResource(R.string.content_metadata_separator)
     val activeSourceName by produceState<String?>(
-        null, controlsVisible, sources?.dispatcharr, dialog,
+        null, showInfo, sources?.dispatcharr, dialog,
     ) {
-        if (!controlsVisible || dialog != HudDialog.NONE) return@produceState
+        if (!showInfo || dialog != HudDialog.NONE) return@produceState
         val fetch = sources?.dispatcharr?.load ?: return@produceState
         value = runCatching { activeDispatcharrSourceName(fetch(), sourceNameSeparator) }
             .fold(onSuccess = { it ?: activeSourceUnknown }, onFailure = { activeSourceError })
@@ -477,24 +477,10 @@ fun PlayerHud(
 
     LaunchedEffect(forceShow) { if (forceShow) controlsVisible = true }
     LaunchedEffect(controlsVisible, player) { if (controlsVisible) player.refreshStreamChips() }
-    DisposableEffect(player) {
+    DisposableEffect(player, showInfo) {
         player.refreshStreamChips()
-        player.setBitrateTrackingEnabled(true)
+        player.setBitrateTrackingEnabled(showInfo)
         onDispose { player.setBitrateTrackingEnabled(false) }
-    }
-    val bitrateResources = androidx.compose.ui.platform.LocalContext.current.resources
-    val bitrateMeta by player.currentMeta.collectAsStateWithLifecycle()
-    val bitrateChip by produceState<String?>(null, player, sources?.playingId, bitrateMeta.title, bitrateResources) {
-        value = null
-        while (true) {
-            val sample = runCatching {
-                player.streamInfo().firstOrNull { it.label == StreamInfoLabel.BITRATE }
-                    ?.value?.let { it as? StreamInfoValue.Bitrate }
-                    ?.takeIf { it.bitsPerSecond > 0 }?.displayText(bitrateResources)
-            }.getOrNull()
-            if (sample != null) value = sample
-            delay(1500)
-        }
     }
     LaunchedEffect(controlsVisible, wakeTick, forceShow, inert, movingControls) {
         // Don't auto-hide under an overlay — hiding is what triggers the catch-all focus grab below.
@@ -707,7 +693,11 @@ fun PlayerHud(
         // you can read live bitrate/buffer while watching. Toggled from the bottom bar's info button.
         if (showInfo) {
             // Sits clear of the taller unified top strip (logo + guide) rather than under a title row.
-            StreamInfoOverlay(player, modifier = Modifier.align(Alignment.TopEnd).padding(top = 112.dp, end = 20.dp))
+            StreamInfoOverlay(
+                player,
+                activeSourceName = activeSourceName,
+                modifier = Modifier.align(Alignment.TopEnd).padding(top = 112.dp, end = 20.dp),
+            )
         }
 
         // Top-left OSD stack: the channel card (briefly on a zap, or the freshly tuned channel) plus the
@@ -772,10 +762,9 @@ fun PlayerHud(
             // used to be drawn twice (here and in a floating card below), with the guide stranded on the
             // right edge — that space belongs to the history list now.
             TopBar(
-                player, isLive, listOfNotNull(engineChip, bitrateChip) + streamChips.ifEmpty { listOfNotNull(videoRes) }, duration, onBack,
+                player, isLive, listOfNotNull(engineChip) + streamChips.ifEmpty { listOfNotNull(videoRes) }, duration, onBack,
                 modifier = Modifier.align(Alignment.TopStart),
                 below = matchLine,
-                activeSourceName = activeSourceName,
                 trailing = if (error == null) liveEpgCard else null,
                 // Hidden behind an error overlay along with the rest of the chrome: a clock ticking
                 // over a failure message just draws the eye to the wrong thing.

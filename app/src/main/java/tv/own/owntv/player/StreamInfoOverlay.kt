@@ -34,7 +34,11 @@ import tv.own.owntv.R
  * — and works on whichever engine is playing (mpv or ExoPlayer). Toggled from the player's info button.
  */
 @Composable
-fun StreamInfoOverlay(player: PlaybackEngine, modifier: Modifier = Modifier) {
+fun StreamInfoOverlay(
+    player: PlaybackEngine,
+    activeSourceName: String? = null,
+    modifier: Modifier = Modifier,
+) {
     // Starts empty and is filled by the effect below: the mpv read now happens on the player's own
     // executor, so there is nothing to read synchronously during composition.
     var rows by remember { mutableStateOf(emptyList<StreamInfoRow>()) }
@@ -45,6 +49,11 @@ fun StreamInfoOverlay(player: PlaybackEngine, modifier: Modifier = Modifier) {
     }
     if (rows.isEmpty()) return
     val res = LocalResources.current
+    val displayRows = rows.map { row ->
+        if (row.label == StreamInfoLabel.SOURCE && !activeSourceName.isNullOrBlank()) {
+            row.copy(value = StreamInfoValue.Raw(activeSourceName))
+        } else row
+    }
 
     Column(
         modifier = modifier
@@ -60,7 +69,7 @@ fun StreamInfoOverlay(player: PlaybackEngine, modifier: Modifier = Modifier) {
             fontWeight = FontWeight.Bold,
         )
         Spacer(Modifier.width(2.dp))
-        rows.forEach { row ->
+        displayRows.forEach { row ->
             Row(modifier = Modifier.fillMaxWidth().padding(top = 5.dp)) {
                 Text(
                     stringResource(row.label.titleRes),

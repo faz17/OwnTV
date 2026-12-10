@@ -80,10 +80,9 @@ private enum class MoreItem { SETTINGS, FAVORITES, HISTORY, BACKUP, LOCAL_SYNC, 
 private val PIN_PAGES = setOf(MoreItem.BACKUP, MoreItem.LOCAL_SYNC, MoreItem.DEVELOPER)
 
 /**
- * More: the glass section sheet, topped by the profile, and one page on the right
- * for the item chosen with OK. Two layers, never three: ▲ ▼ move focus, OK selects the item (focus stays), ▶ enters the page, Back returns to
- * the sheet, Back again leaves More. Nothing opens full screen any more — Settings is the one door out,
- * through its group cards.
+ * More: the glass section sheet, topped by the profile. Non-Settings pages take over
+ * the content area when entered; Back restores the sheet, Back again leaves More.
+ * ▲ ▼ move focus, OK selects, ▶ enters the selected page.
  */
 @Composable
 fun MoreScreen(
@@ -131,7 +130,11 @@ fun MoreScreen(
     var sheetTimer by remember { mutableIntStateOf(0) }
     var pageEntry by remember { mutableStateOf<(() -> Boolean)?>(null) }
     var pageFocused by remember { mutableStateOf(false) }
-    val enterPage: () -> Boolean = { pageEntry?.invoke() ?: runCatching { pageTarget.requestFocus() }.getOrDefault(false) }
+    // Expanding a non-Settings page hides the selector; Back restores it without losing selection.
+    val enterPage: () -> Boolean = {
+        if (selected != MoreItem.SETTINGS) sheetHidden = true
+        pageEntry?.invoke() ?: runCatching { pageTarget.requestFocus() }.getOrDefault(false)
+    }
     val focusScope = androidx.compose.runtime.rememberCoroutineScope()
     val backToSheet: () -> Unit = {
         sheetHidden = false
@@ -147,7 +150,17 @@ fun MoreScreen(
     // ▶ goes into the page that is shown.
     val choose: (MoreItem) -> Unit = { item ->
         when {
-            !pinShut(item) -> if (item != selected) { chosen = item; pageEntry = null }
+            !pinShut(item) -> {
+                if (item != selected) { chosen = item; pageEntry = null }
+                if (item != MoreItem.SETTINGS) {
+                    sheetHidden = true
+                    focusScope.launch {
+                        withFrameNanos { }
+                        withFrameNanos { }
+                        enterPage()
+                    }
+                }
+            }
             pinLock.loaded -> askPinFor = item
         }
     }
@@ -179,7 +192,8 @@ fun MoreScreen(
     }
     // Composed before the page, so a page's own Back (a step popup, a dialog) still wins over it.
     LaunchedEffect(pageFocused, selected, hideSeconds, revealedByBack, sheetTimer) {
-        if (selected != MoreItem.SETTINGS || hideSeconds == 0) {
+        if (selected != MoreItem.SETTINGS) return@LaunchedEffect
+        if (hideSeconds == 0) {
             sheetHidden = false
             revealedByBack = false
         } else if (pageFocused || revealedByBack) {
@@ -264,7 +278,7 @@ fun MoreScreen(
         // --- The page: everything right of the sheet, below the top-right cluster.
         Box(
             Modifier
-                .padding(start = if (sheetHidden) 64.mpx else 520.mpx, top = 128.mpx, end = 64.mpx)
+                .padding(start = if (sheetHidden) 64.mpx else 520.mpx, top = if (sheetHidden) 64.mpx else 128.mpx, end = 64.mpx)
                 .fillMaxSize()
                 .onFocusChanged { pageFocused = it.hasFocus },
         ) {
@@ -298,7 +312,18 @@ fun MoreScreen(
         PinPrompt(
             pin = pin,
             door = tv.own.owntv.core.categorylock.PinDoor.SETTINGS,
-            onUnlock = { pinPagesUnlocked = true; askPinFor = null; chosen = pinItem; pageEntry = null },
+            onUnlock = {
+                pinPagesUnlocked = true
+                askPinFor = null
+                chosen = pinItem
+                pageEntry = null
+                sheetHidden = true
+                focusScope.launch {
+                    withFrameNanos { }
+                    withFrameNanos { }
+                    enterPage()
+                }
+            },
             onDismiss = { askPinFor = null },
         )
     }
