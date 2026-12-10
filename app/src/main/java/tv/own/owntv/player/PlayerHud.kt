@@ -477,6 +477,7 @@ fun PlayerHud(
 
     LaunchedEffect(forceShow) { if (forceShow) controlsVisible = true }
     LaunchedEffect(controlsVisible, player) { if (controlsVisible) player.refreshStreamChips() }
+    // Measured bitrate belongs to the technical-info panel: sample only while that panel is open.
     DisposableEffect(player, showInfo) {
         player.refreshStreamChips()
         player.setBitrateTrackingEnabled(showInfo)
