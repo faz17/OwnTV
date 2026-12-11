@@ -17,16 +17,32 @@ jobs:
     # them. Both conditions matter — the branch name alone is trivially spoofable by anyone opening
     # a PR, so the author must be the maintainer too. Dependabot's monthly Actions update is exempt
     # for the same reason; its author login cannot be taken by anyone else.
-    # This is a fork-maintainer's internal integration branch, not an external
-    # contribution to the official project. Keep actual tests/CI mandatory.
-    if: "!(startsWith(github.event.pull_request.head.ref, 'bump/core-') && github.event.pull_request.user.login == 'ahXN00') && github.event.pull_request.user.login != 'dependabot[bot]' && !(github.event.pull_request.user.login == 'faz17' && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.event.pull_request.head.ref, 'feature/dispatcharr-'))"
+    # Keep this job scheduled even for exempt internal PRs. A job-level "if: false"
+    # produced GitHub Actions startup_failure (zero jobs), which made the check look red.
     runs-on: ubuntu-latest
     steps:
       - name: Ensure required boxes are checked
         uses: actions/github-script@v9
         with:
           script: |
-            const body = context.payload.pull_request.body || "";
+            const pull = context.payload.pull_request;
+            const internalDispatcharr =
+              pull.user.login === "faz17" &&
+              pull.head.repo?.full_name === context.payload.repository.full_name &&
+              pull.head.ref.startsWith("feature/dispatcharr-");
+            const coreVersionBump =
+              pull.user.login === "ahXN00" && pull.head.ref.startsWith("bump/core-");
+            const dependabot = pull.user.login === "dependabot[bot]";
+
+            // These are trusted maintainer automation/integration PRs, not external
+            // contributions. Exit successfully inside the job so GitHub records a
+            // green check instead of startup_failure caused by having zero jobs.
+            if (internalDispatcharr || coreVersionBump || dependabot) {
+              core.info("Acknowledgement checklist not required for this trusted internal PR.");
+              return;
+            }
+
+            const body = pull.body || "";
 
             // Each required item is identified by a distinctive phrase from the PR template.
             const required = [
