@@ -115,8 +115,6 @@ class SeriesViewModel(
     private val externalPlayerLauncher: tv.own.owntv.core.player.ExternalPlayerLauncher,
     private val streamUrlResolver: tv.own.owntv.core.stalker.StreamUrlResolver,
     private val subtitleController: tv.own.owntv.core.subtitles.SubtitleController,
-    /** Leaving during the end credits saves the episode as finished. */
-    private val skip: tv.own.owntv.player.SkipSegmentController,
 ) : ViewModel() {
 
     /** The categories' search text, held here so it survives the player (see LiveViewModel). */
@@ -382,9 +380,6 @@ class SeriesViewModel(
 
     private var playingEpisodeRef: PlayingEpisodeRef? = null
 
-    /** The episode in the player, for the remote's Download shortcut. */
-    fun playingEpisode(): EpisodeEntity? = playingEpisodeRef?.episode
-
     init {
         listOf(_selectedSeries, _openedSeries).forEach { viewModelScope.clearWhenSealed(it, sealedCategoryIds) { s -> s.categoryId } }
         // Periodically persist the playing episode's resume position (same cadence as movies).
@@ -490,8 +485,8 @@ class SeriesViewModel(
         val ref = playingEpisodeRef ?: return
         val ep = ref.episode
         if (player.isLiveContent || !playerIsOn(ref)) return
+        val pos = player.position.value
         val dur = player.duration.value
-        val pos = skip.savedPosition(player.position.value, dur)
         if (pos > 0 && dur > 0) {
             viewModelScope.launch {
                 // The position belongs to the profile that started playback. If the user switched
@@ -940,7 +935,7 @@ class SeriesViewModel(
         }
     }
 
-    suspend fun playFromHomeAsync(seriesId: Long, episodeId: Long, startPositionMs: Long = 0, onInternal: () -> Unit = {}): Boolean {
+    suspend fun playFromHomeAsync(seriesId: Long, episodeId: Long, startPositionMs: Long = 0): Boolean {
         val episode = seriesDao.getEpisodeById(episodeId) ?: return false
         val showId = if (seriesId > 0) seriesId else episode.seriesId
         val show = seriesDao.getSeriesById(showId) ?: return false
@@ -951,8 +946,6 @@ class SeriesViewModel(
         val queue = seriesDao.episodesBySeries(show.id).first().sortedWith(tv.own.owntv.core.content.EpisodeOrder.episodes)
         if (queue.isEmpty()) return false
         playEpisodeQueue(show, queue, episode, startPositionMs)
-        if (!settings.externalPlayerSeries.first() || episode.drmConfig != null ||
-            tv.own.owntv.core.jellyfin.isJellyfinCatalogItem(episode.streamUrl)) onInternal()
         return true
     }
 
@@ -977,7 +970,6 @@ class SeriesViewModel(
     /** Stalker episodes resolve to a real URL at play time (create_link, series=<ep>); anything else
      *  returns streamUrl as-is. Null = resolve failed — the caller should not start playback. */
     private suspend fun resolvedEpisodeUrlOrNull(episode: EpisodeEntity): String? {
-        if (tv.own.owntv.core.jellyfin.isJellyfinCatalogItem(episode.streamUrl)) return null
         val show = seriesDao.getSeriesById(episode.seriesId)
         val source = show?.let { sourceDao.getById(it.sourceId) }
         if (!streamUrlResolver.needsResolve(source)) return episode.streamUrl
@@ -1006,7 +998,7 @@ class SeriesViewModel(
                 httpHeaders = tv.own.owntv.core.settings.SourceOverrides.headersWithReferer(episode.httpHeaders, source),
                 startPositionMs = savedPositionMs(episode),
             )
-            if (pid != null && settings.savesHistory(pid, MediaType.EPISODE)) {
+            if (pid != null) {
                 runCatching {
                     historyDao.record(WatchHistoryEntity(profileId = pid, mediaType = MediaType.EPISODE, itemId = episode.id))
                 }.onFailure { t -> Log.w(TAG, "external play episode history record failed episodeId=${episode.id} profile=$pid", t) }
@@ -1026,7 +1018,6 @@ class SeriesViewModel(
     }
 
     fun playEpisodeQueue(show: SeriesEntity, queue: List<EpisodeEntity>, episode: EpisodeEntity, startPositionMs: Long = 0) {
-        val jellyfin = tv.own.owntv.core.jellyfin.isJellyfinCatalogItem(episode.streamUrl)
         _openedSeries.value = show
         _playingSeries.value = show
         _lastPlayedEpisodeId.value = episode.id
@@ -1039,7 +1030,7 @@ class SeriesViewModel(
             // A protected item cannot go to an external player: no standard intent extra
             // carries a licence URL, so the other app would open it and fail on the first segment.
             // Play it here instead, where the licence request can actually be made.
-            if (!jellyfin && settings.externalPlayerSeries.first() && episode.drmConfig == null) {
+            if (settings.externalPlayerSeries.first() && episode.drmConfig == null) {
                 Log.d(TAG, "playEpisodeQueue seriesId=${show.id} episodeId=${episode.id} -> external player")
                 val url = resolvedEpisodeUrlOrNull(episode) ?: return@launch
                 val source = sourceDao.getById(show.sourceId)
@@ -1051,7 +1042,7 @@ class SeriesViewModel(
                     httpHeaders = tv.own.owntv.core.settings.SourceOverrides.headersWithReferer(episode.httpHeaders, source),
                     startPositionMs = startPositionMs, // the screen's Resume / Start over answer
                 )
-                if (pid != null && settings.savesHistory(pid, MediaType.EPISODE)) {
+                if (pid != null) {
                     runCatching {
                         historyDao.record(WatchHistoryEntity(profileId = pid, mediaType = MediaType.EPISODE, itemId = episode.id))
                     }.onFailure { t -> Log.w(TAG, "external play episode history record failed episodeId=${episode.id} profile=$pid", t) }
@@ -1096,7 +1087,6 @@ class SeriesViewModel(
                         httpHeaders = tv.own.owntv.core.settings.SourceOverrides.headersWithReferer(ep.httpHeaders, source),
                         drmConfig = ep.drmConfig,
                         manifestType = ep.manifestType,
-                        jellyfinSourceId = source?.id?.takeIf { jellyfin },
                     )
                 },
                 startIndex = startIndex,
@@ -1115,7 +1105,7 @@ class SeriesViewModel(
                 // Remember the queue so player-driven advances re-point the context.
                 playingQueue = PlayingQueue(show, queue, pid, parentTmdbId)
             }
-            if (pid != null && settings.savesHistory(pid, MediaType.EPISODE)) {
+            if (pid != null) {
                 runCatching {
                     historyDao.record(WatchHistoryEntity(profileId = pid, mediaType = MediaType.EPISODE, itemId = episode.id))
                 }.onFailure { t ->

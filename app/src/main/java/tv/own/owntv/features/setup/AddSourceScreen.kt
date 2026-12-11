@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -59,7 +58,7 @@ import tv.own.owntv.ui.components.BrowseMode
 import tv.own.owntv.ui.components.DayStepperDialog
 import tv.own.owntv.ui.components.StorageBrowser
 
-private enum class SourceKind { XTREAM, M3U, STALKER, JELLYFIN }
+private enum class SourceKind { XTREAM, M3U, STALKER }
 
 /** UI state of the Xtream "Test HLS support" probe. Local to this screen — the probe is one short
  *  request and saves nothing unless the source already exists. */
@@ -124,8 +123,6 @@ fun AddSourceScreen(
         login: String,
         password: String,
     ) -> Unit)? = null,
-    onStartJellyfin: ((String, tv.own.owntv.core.jellyfin.JellyfinClient.Connection) -> Unit)? = null,
-    onRenameJellyfin: ((String) -> Unit)? = null,
 ) {
     val editing = initial != null
     var kind by remember {
@@ -133,15 +130,14 @@ fun AddSourceScreen(
             when (initial?.type) {
                 SourceType.M3U -> SourceKind.M3U
                 SourceType.STALKER -> SourceKind.STALKER
-                SourceType.JELLYFIN -> SourceKind.JELLYFIN
                 else -> SourceKind.XTREAM
             },
         )
     }
     var name by remember(initial) { mutableStateOf(initial?.name ?: "") }
-    var server by remember(initial) { mutableStateOf(if (initial?.type in setOf(SourceType.XTREAM, SourceType.JELLYFIN)) initial?.url.orEmpty() else "") }
-    var username by remember(initial) { mutableStateOf(initial?.takeUnless { it.type == SourceType.JELLYFIN }?.username.orEmpty()) }
-    var password by remember(initial) { mutableStateOf(initial?.takeUnless { it.type == SourceType.JELLYFIN }?.password.orEmpty()) }
+    var server by remember(initial) { mutableStateOf(if (initial != null && initial.type == SourceType.XTREAM) initial.url else "") }
+    var username by remember(initial) { mutableStateOf(initial?.username ?: "") }
+    var password by remember(initial) { mutableStateOf(initial?.password ?: "") }
     var m3uUrl by remember(initial) { mutableStateOf(if (initial != null && initial.type == SourceType.M3U) initial.url else "") }
     var portalUrl by remember(initial) { mutableStateOf(if (initial != null && initial.type == SourceType.STALKER) initial.url else "") }
     var mac by remember(initial) { mutableStateOf(initial?.mac ?: "") }
@@ -183,7 +179,7 @@ fun AddSourceScreen(
     val settings: SettingsRepository = koinInject()
     val profileDao: ProfileDao = koinInject()
     val scope = rememberCoroutineScope()
-    var hideNewCatsProfile by remember { mutableLongStateOf(-1L) }
+    var hideNewCatsProfile by remember { mutableStateOf(-1L) }
     LaunchedEffect(Unit) {
         val preferred = settings.activeProfileId.first()
         hideNewCatsProfile = profileDao.resolveExistingProfileId(preferred) ?: -1L
@@ -230,7 +226,6 @@ fun AddSourceScreen(
         val ua = opt(userAgent)
         val ref = opt(referer)
         return when (kind) {
-            SourceKind.JELLYFIN -> SourceEntity(id = initial?.id ?: 0L, name = name, type = SourceType.JELLYFIN, url = server, syncLive = false)
             SourceKind.XTREAM -> SourceEntity(
                 id = initial?.id ?: 0L, name = name, type = SourceType.XTREAM,
                 url = server.trim(), username = username.trim(), password = password, userAgent = ua, httpReferer = ref,
@@ -379,12 +374,6 @@ fun AddSourceScreen(
             isDefault = payload.isDefault
             autoRefresh = PlaylistRefresh.parse(payload.autoRefresh)
             when (payload.type) {
-                SourceType.JELLYFIN -> {
-                    server = payload.server
-                    username = payload.user
-                    password = payload.pass
-                    kind = SourceKind.JELLYFIN
-                }
                 SourceType.M3U -> {
                     hasRemoteStalkerScopes = false
                     m3uUrl = payload.server
@@ -438,14 +427,12 @@ fun AddSourceScreen(
         SourceKind.XTREAM -> server.isNotBlank() && username.isNotBlank() && password.isNotBlank() && hasAnySectionOn
         SourceKind.M3U -> m3uUrl.isNotBlank()
         SourceKind.STALKER -> tv.own.owntv.core.stalker.StalkerClient.isValidPortalUrl(portalUrl) && macValid && hasAnySectionOn
-        SourceKind.JELLYFIN -> false
     }
 
     val canTest = when (kind) {
         SourceKind.XTREAM -> server.isNotBlank() && username.isNotBlank() && password.isNotBlank()
         SourceKind.M3U -> m3uUrl.isNotBlank() && !m3uUrl.startsWith("/")
         SourceKind.STALKER -> tv.own.owntv.core.stalker.StalkerClient.isValidPortalUrl(portalUrl) && macValid
-        SourceKind.JELLYFIN -> false
     }
 
     // Every field is a row (label + value or placeholder, OK = keyboard); Start import sits in the
@@ -459,7 +446,6 @@ fun AddSourceScreen(
                 stalkerSignature, userAgent, referer, autoRefresh, isDefault, syncLive, syncMovies, syncSeries,
                 username, password,
             )
-            SourceKind.JELLYFIN -> Unit
         }
     }
     val pageTitle = stringResource(if (editing) R.string.setup_edit_source else R.string.settings_add_type_here)
@@ -515,17 +501,13 @@ fun AddSourceScreen(
         settingsRoot = false,
     ) {
         // Type: locked while editing (a source can't change its type).
-        val kinds = listOfNotNull(
-            SourceKind.XTREAM, SourceKind.M3U, SourceKind.STALKER.takeIf { onStartStalker != null },
-            SourceKind.JELLYFIN.takeIf { onStartJellyfin != null },
-        )
+        val kinds = listOfNotNull(SourceKind.XTREAM, SourceKind.M3U, SourceKind.STALKER.takeIf { onStartStalker != null })
         val kindLabels = kinds.map {
             stringResource(
                 when (it) {
                     SourceKind.XTREAM -> R.string.setup_xtream
                     SourceKind.M3U -> R.string.setup_m3u
                     SourceKind.STALKER -> R.string.setup_stalker_mac
-                    SourceKind.JELLYFIN -> R.string.setup_jellyfin
                 },
             )
         }
@@ -539,16 +521,10 @@ fun AddSourceScreen(
             onStep = if (editing) null else { step -> kind = kinds[(kinds.indexOf(kind) + step).coerceIn(0, kinds.lastIndex)] },
             help = help(
                 typeTitle,
-                stringResource(if (editing) R.string.setup_edit_source_description else R.string.setup_add_playlist_description),
+                stringResource(if (editing) R.string.setup_edit_source_description else R.string.setup_byo_source_description),
                 if (editing) listOf(back to parent) else listOf("◀ ▶" to stringResource(R.string.settings_key_change), back to parent),
             ),
         )
-        if (kind == SourceKind.JELLYFIN && onStartJellyfin != null) {
-            JellyfinSourceFields(
-                name, { name = it }, server, { server = it }, initial, onStartJellyfin, onRenameJellyfin, username, password,
-            )
-            return@StageFullPage
-        }
         if (editing && onEditFromPhone != null) {
             val remoteTitle = stringResource(R.string.setup_edit_from_phone)
             StageSettingRow(
@@ -564,7 +540,6 @@ fun AddSourceScreen(
         field(stringResource(R.string.setup_source_name_optional), name, { name = it }, placeholder = stringResource(R.string.setup_default_iptv))
 
         when (kind) {
-            SourceKind.JELLYFIN -> Unit
             SourceKind.XTREAM -> {
                 field(stringResource(R.string.setup_server_url), server, { server = it }, placeholder = stringResource(R.string.setup_server_example), keyboardType = KeyboardType.Uri)
                 field(stringResource(R.string.setup_username), username, { username = it })

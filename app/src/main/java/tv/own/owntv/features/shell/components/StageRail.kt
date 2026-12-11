@@ -5,6 +5,11 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.platform.LocalDensity
+import tv.own.owntv.core.settings.SettingsRepository.TvNavLabelOverflow
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -96,12 +101,6 @@ enum class RailState {
  */
 data class NowPlayingRail(val logoUrl: String?, val audioMode: Boolean, val playing: Boolean)
 
-/** The rail order: Search first, Sports then the Guide right after Live TV, More last. */
-private val StageRailOrder = listOf(
-    MainSection.SEARCH, MainSection.HOME, MainSection.LIVE_TV, MainSection.SPORTS, MainSection.EPG,
-    MainSection.MOVIES, MainSection.SERIES, MainSection.DOWNLOADS, MainSection.FILES,
-)
-
 /** The rail's width with names: Normal 280 · Wide 340 · Extra wide 400; Compact is the 84 capsule. */
 private val NavSize.openWidth get() = when (this) {
     NavSize.COMPACT -> 84
@@ -111,8 +110,23 @@ private val NavSize.openWidth get() = when (this) {
 }
 
 /** The space a docked rail takes from the content, from the screen edge: 28 + 84 capsule, 24 + width with names. */
-fun railDockedReserve(size: NavSize) =
-    if (size == NavSize.COMPACT) (28 + 84 + 16).mpx else (24 + size.openWidth + 16).mpx
+fun railDockedReserve(size: NavSize, adaptiveWidth: Dp = size.openWidth.mpx) =
+    if (size == NavSize.COMPACT) (28 + 84 + 16).mpx else 40.mpx + adaptiveWidth
+
+@Composable
+fun railOpenWidth(size: NavSize, mode: TvNavLabelOverflow, sections: Collection<MainSection>): Dp {
+    if (mode != TvNavLabelOverflow.EXPAND || size == NavSize.COMPACT) return size.openWidth.mpx
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val style = stageText(21, 600)
+    var longest = 0
+    for (section in sections) {
+        val label = stringResource(section.labelRes)
+        longest = maxOf(longest, measurer.measure(label, style = style, maxLines = 1).size.width)
+    }
+    val fit = with(density) { longest.toDp() } + (if (size >= NavSize.WIDE) 170 else 130).mpx
+    return maxOf(size.openWidth.mpx, fit).coerceAtMost(560.mpx)
+}
 
 /**
  * Where content starts below the top-right cluster (34 + its 68 height + a gap) on screens that have not
@@ -132,8 +146,10 @@ fun StageRail(
     state: RailState,
     size: NavSize,
     length: NavLength,
+    labelOverflow: TvNavLabelOverflow = TvNavLabelOverflow.ELLIPSIS,
     selected: MainSection,
     visibleSections: Set<MainSection>,
+    navOrder: List<MainSection>,
     onSelect: (MainSection) -> Unit,
     count: (MainSection) -> Int?,
     detail: @Composable (MainSection) -> String?,
@@ -161,12 +177,14 @@ fun StageRail(
     val scope = rememberCoroutineScope()
     var hasFocus by remember { mutableStateOf(false) }
     // Search, Settings and More all land on a rail item: Search has its own, Settings lives behind More.
+    val sortedRail = listOf(MainSection.SEARCH) +
+        navOrder.filter { it in visibleSections } + MainSection.MORE
     val focusSection = when {
         selected == MainSection.SETTINGS || selected == MainSection.MORE -> MainSection.MORE
         selected == MainSection.SEARCH || selected in visibleSections -> selected
-        else -> StageRailOrder.firstOrNull { it in visibleSections } ?: MainSection.MORE
+        else -> sortedRail.firstOrNull { it in visibleSections } ?: MainSection.MORE
     }
-    val items = StageRailOrder.filter { it == MainSection.SEARCH || it in visibleSections } + MainSection.MORE
+    val items = sortedRail
 
     // Slide in from the edge (320 ms, or a snap with animations off) when the rail leaves HIDDEN. A rail
     // that opens from the capsule already on screen widens in place instead: sliding it in from off-screen
@@ -174,7 +192,7 @@ fun StageRail(
     val slide = remember { Animatable(0f) }
     val slideSpec: androidx.compose.animation.core.AnimationSpec<Float> = ownTvTween(320)
     val capsuleWidth = 84.mpx
-    val openWidth = size.openWidth.mpx
+    val openWidth = railOpenWidth(size, labelOverflow, items)
     // The width the names are laid out at. A compact rail that widens on focus is handed Compact again the
     // moment it starts to close, and its rows measured at 84 squeezed the icons for the whole narrowing; the
     // last width with names stays until the rail is back in its capsule.
@@ -203,13 +221,18 @@ fun StageRail(
         ((railWidth.value - capsuleWidth) / (namesWidth - capsuleWidth).coerceAtLeast(1.mpx) * 2f - 1f).coerceIn(0f, 1f)
     }
 
-    Box(modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier.fillMaxSize()) {
         if (state == RailState.OPEN && open) {
             Box(Modifier.fillMaxSize().background(StageColors.Scrim))
         }
         if (state == RailState.HIDDEN) RailEdgeGlow(Modifier.align(Alignment.CenterStart))
 
         val edge = if (shown) 24.mpx else 28.mpx
+        val rowCount = (items.size + if (nowPlaying != null) 1 else 0).coerceAtLeast(1)
+        val chrome = (if (nowPlaying != null) 265 else 240).mpx
+        val fullRow = ((maxHeight - chrome - (6 * rowCount).mpx) / rowCount).coerceAtLeast(42.mpx)
+        val iconLimit = if (shown) 64.mpx else 62.mpx
+        val fullIcon = (fullRow * 0.82f).coerceIn(40.mpx, iconLimit)
         Column(
             modifier = Modifier
                 .align(Alignment.CenterStart)
@@ -290,9 +313,13 @@ fun StageRail(
                     detail = null,
                     open = shown,
                     namesAlpha = namesAlpha,
+                    labelOverflow = labelOverflow,
+                    iconSize = if (full) fullIcon else if (size >= NavSize.WIDE) 34.mpx else 27.mpx,
+                    rowHeight = if (full) fullRow else 58.mpx,
                     active = false,
                     accentIcon = true,
                     onClick = onNowPlaying,
+                    modifier = if (full) Modifier.weight(1f) else Modifier,
                 )
                 RailSeparator(shown)
             }
@@ -304,14 +331,19 @@ fun StageRail(
                     detail = if (details) detail(section) else null,
                     open = shown,
                     namesAlpha = namesAlpha,
-                    active = section == selected ||
-                        (section == MainSection.MORE && selected == MainSection.SETTINGS),
+                    labelOverflow = labelOverflow,
+                    iconSize = if (full) fullIcon else if (size >= NavSize.WIDE) 34.mpx else 27.mpx,
+                    rowHeight = if (full) fullRow else 58.mpx,
+                    // While navigating an opened rail, only the focused item is highlighted.
+                    // Restore the current-section marker when focus returns to the content.
+                    active = !(hasFocus && state == RailState.OPEN) && (section == selected ||
+                        (section == MainSection.MORE && selected == MainSection.SETTINGS)),
                     onClick = { onSelect(section) },
-                    modifier = if (section == focusSection) Modifier.focusRequester(selectedItemFocusRequester) else Modifier,
+                    modifier = (if (full) Modifier.weight(1f) else Modifier)
+                        .then(if (section == focusSection) Modifier.focusRequester(selectedItemFocusRequester) else Modifier),
                 )
             }
-            // Full height: the profile sits at the bottom, after the last separator.
-            if (full) Spacer(Modifier.weight(1f))
+            // Full-height rows share the space instead of leaving an empty gap above the profile.
             RailSeparator(shown)
             RailProfile(shown, namesAlpha, profileName, profileLine.takeIf { counts }, avatarId, avatarPath, onSwitchProfile, onPickAvatar)
         }
@@ -328,7 +360,7 @@ private val MainSection.stageIcon: OwnTVIcon
         MainSection.MOVIES -> OwnTVIcon.MOVIES
         MainSection.SERIES -> OwnTVIcon.SERIES
         MainSection.DOWNLOADS -> OwnTVIcon.DOWNLOADS
-        MainSection.FILES -> OwnTVIcon.FOLDER
+        MainSection.RECORDINGS -> OwnTVIcon.REC
         MainSection.MORE, MainSection.SETTINGS -> OwnTVIcon.TILES
     }
 
@@ -397,6 +429,9 @@ private fun RailItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     accentIcon: Boolean = false,
+    labelOverflow: TvNavLabelOverflow = TvNavLabelOverflow.ELLIPSIS,
+    iconSize: Dp = 27.mpx,
+    rowHeight: Dp = 58.mpx,
 ) {
     val a = stageAccent
     val r = 20.mpx
@@ -405,7 +440,7 @@ private fun RailItem(
         radius = r,
         // At least 60, not exactly: with a large font size the name and its detail line need more, and a
         // fixed height cut the detail line off (#7.2).
-        modifier = modifier.then(if (open) Modifier.fillMaxWidth().heightIn(min = 58.mpx) else Modifier.size(58.mpx)),
+        modifier = modifier.then(if (open) Modifier.fillMaxWidth().heightIn(min = rowHeight) else Modifier.width((iconSize + 12.mpx).coerceIn(58.mpx, 72.mpx)).height(rowHeight)),
         idle = if (active) Modifier.background(a.accent.copy(alpha = 0.14f), RoundedCornerShape(r)) else Modifier,
         contentAlignment = if (open) Alignment.CenterStart else Alignment.Center,
     ) { focused ->
@@ -415,7 +450,7 @@ private fun RailItem(
             else -> StageColors.NavText
         }
         if (!open) {
-            OwnTVIcon(icon, iconTint, Modifier.size(27.mpx))
+            OwnTVIcon(icon, iconTint, Modifier.size(iconSize))
             if (active && !focused) RailActiveDot(Modifier.align(Alignment.CenterEnd).offset(x = 9.mpx))
             return@StageSurface
         }
@@ -424,14 +459,9 @@ private fun RailItem(
             horizontalArrangement = Arrangement.spacedBy(18.mpx),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            OwnTVIcon(icon, iconTint, Modifier.size(26.mpx))
+            OwnTVIcon(icon, iconTint, Modifier.size(iconSize))
             Column(Modifier.weight(1f).graphicsLayer { alpha = namesAlpha() }) {
-                Text(
-                    label,
-                    style = stageText(21, 600),
-                    color = if (focused) a.onAccent else if (active) a.accent else StageColors.Text,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
+                RailLabel(label, if (focused) a.onAccent else if (active) a.accent else StageColors.Text, focused, labelOverflow)
                 if (detail != null) {
                     // `.dt`: 14/500 dim, 2 px under the name; on the focused (filled) row on-accent at 80%.
                     Text(
@@ -447,6 +477,32 @@ private fun RailItem(
                 Text(trailing, style = stageText(16, 600), color = if (focused) a.onAccent else StageColors.Dim, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.graphicsLayer { alpha = namesAlpha() })
             }
         }
+    }
+}
+
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun RailLabel(label: String, color: Color, focused: Boolean, mode: TvNavLabelOverflow) {
+    val style = stageText(21, 600)
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val widthPx = with(density) { maxWidth.roundToPx() }
+        val textPx = measurer.measure(label, style = style, maxLines = 1).size.width
+        val scale = if (mode == TvNavLabelOverflow.SHRINK && textPx > widthPx && widthPx > 0)
+            (widthPx.toFloat() / textPx).coerceAtLeast(0.55f) else 1f
+        var scrolling by remember(focused, mode, label) { mutableStateOf(focused && mode == TvNavLabelOverflow.MARQUEE) }
+        LaunchedEffect(focused, mode, label, widthPx, textPx) {
+            scrolling = focused && mode == TvNavLabelOverflow.MARQUEE && textPx > widthPx
+            if (scrolling) {
+                val travelMs = with(density) { (textPx + widthPx / 3).toDp().value * 1000 / 60 }.toLong()
+                kotlinx.coroutines.delay(1000L + travelMs)
+                scrolling = false
+            }
+        }
+        Text(label, color = color, style = style.copy(fontSize = style.fontSize * scale),
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = if (scrolling) Modifier.basicMarquee(iterations = 1, velocity = 60.mpx, initialDelayMillis = 500) else Modifier)
     }
 }
 

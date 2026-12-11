@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import tv.own.owntv.core.database.dao.ProfileDao
@@ -34,19 +35,11 @@ class ProfilesViewModel(
     /** A protected profile's profile PIN or Settings PIN. */
     suspend fun verifyProtected(profile: ProfileEntity, pin: String) = protection.verify(profile, pin)
 
-    /** Whether [profileId] may download (Settings › Watching & recording › Allow downloads). */
+    /** Whether [profileId] may download (Settings › Profile › the profile › Allow downloads). */
     fun downloadsAllowed(profileId: Long): kotlinx.coroutines.flow.Flow<Boolean> = settings.downloadsAllowed(profileId)
 
     fun setDownloadsAllowed(profileId: Long, allowed: Boolean) {
         viewModelScope.launch { settings.setDownloadsAllowed(profileId, allowed) }
-    }
-
-    /** Whether [profileId] keeps a watch history for [type]'s section (Settings › Watching & recording › Save watch history). */
-    fun historyEnabled(profileId: Long, type: tv.own.owntv.core.model.MediaType): kotlinx.coroutines.flow.Flow<Boolean> =
-        settings.historyEnabled(profileId, type)
-
-    fun setHistoryEnabled(profileId: Long, type: tv.own.owntv.core.model.MediaType, enabled: Boolean) {
-        viewModelScope.launch { manager.setHistoryEnabled(profileId, type, enabled) }
     }
 
     // Eagerly on purpose: MainActivity's splash gate blocks the first frame on this list, so the
@@ -57,6 +50,7 @@ class ProfilesViewModel(
     // fresh install or a restore/recovery window; treating both as the same value let MainActivity
     // enter the shell while Room was still deciding whether the active profile was PIN-locked.
     val profileState: StateFlow<ProfileLoadState> = profileDao.observeAll()
+        .onStart { manager.repairInheritedPlaylistLinks() }
         .map<List<ProfileEntity>, ProfileLoadState> { ProfileLoadState.Loaded(it) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, ProfileLoadState.Loading)
 
@@ -86,9 +80,11 @@ class ProfilesViewModel(
      * so they immediately have content; favorites/history stay per-profile. [picture], when the user
      * chose one, is stored once the profile exists — before that there is no id to store it under.
      */
-    fun create(name: String, avatarId: Int, isKids: Boolean, pin: String?, defaultName: String, picture: java.io.File? = null, onCreated: (Long) -> Unit = {}) {
+    suspend fun playlistChoices(profileId: Long?) = manager.playlistChoices(profileId)
+
+    fun create(name: String, avatarId: Int, isKids: Boolean, pin: String?, defaultName: String, picture: java.io.File? = null, playlistIds: Set<Long> = emptySet(), onCreated: (Long) -> Unit = {}) {
         viewModelScope.launch {
-            val id = manager.create(name, avatarId, isKids, pin, defaultName)
+            val id = manager.create(name, avatarId, isKids, pin, defaultName, playlistIds)
             if (picture != null) setPictureNow(id, picture)
             onCreated(id)
         }
@@ -115,8 +111,11 @@ class ProfilesViewModel(
      * Edits the row as it is now, not [profile]: a picture chosen while the dialog was open has
      * already been written, and the dialog's copy would put the old one back.
      */
-    fun edit(profile: ProfileEntity, name: String, avatarId: Int, isKids: Boolean, pin: String?) {
-        viewModelScope.launch { manager.edit(profileDao.getById(profile.id) ?: profile, name, avatarId, isKids, pin) }
+    fun edit(profile: ProfileEntity, name: String, avatarId: Int, isKids: Boolean, pin: String?, playlistIds: Set<Long>? = null) {
+        viewModelScope.launch {
+            if (playlistIds != null) manager.setPlaylists(profile.id, playlistIds)
+            manager.edit(profileDao.getById(profile.id) ?: profile, name, avatarId, isKids, pin)
+        }
     }
 
     fun rename(profile: ProfileEntity, name: String) {

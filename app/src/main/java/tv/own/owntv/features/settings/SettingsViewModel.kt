@@ -94,7 +94,6 @@ class SettingsViewModel(
     // Adding a playlist is core's sequence, not a copy of it — see [importState].
     private val importer: SourceImporter,
     private val sourceEditor: SourceEditor,
-    private val theIntroDb: tv.own.owntv.core.skip.TheIntroDbAccount,
 ) : ViewModel() {
     companion object {
         private const val TAG = "OwnTVHome"
@@ -128,8 +127,6 @@ class SettingsViewModel(
     val remoteOpenSubtitlesConfigs get() = companion.openSubtitlesConfigs
 
     fun startRemoteTmdbConfigListener(port: Int) = companion.startForTmdbConfig(port)
-    val remoteTheIntroDbConfigs get() = companion.theIntroDbConfigs
-    fun startRemoteTheIntroDbConfigListener(port: Int) = companion.startForTheIntroDbConfig(port)
     fun startRemoteOpenSubtitlesConfigListener(port: Int) = companion.startForOpenSubtitlesConfig(port)
 
     // Semi-auto EPG: after a playlist import, if the playlist has a guide URL we offer to sync the EPG now
@@ -590,6 +587,10 @@ class SettingsViewModel(
         settings.updateCheckOnStart.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
     fun setUpdateCheckOnStart(enabled: Boolean) { viewModelScope.launch { settings.setUpdateCheckOnStart(enabled) } }
 
+    val updateIncludePrereleases: StateFlow<Boolean> =
+        settings.updateIncludePrereleases.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+    fun setUpdateIncludePrereleases(enabled: Boolean) { viewModelScope.launch { settings.setUpdateIncludePrereleases(enabled) } }
+
     /** The Settings rows pinned to the Quick group, in display order. */
     val quickPinnedKeys: StateFlow<List<String>> =
         settings.quickPinnedKeys.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -728,6 +729,13 @@ class SettingsViewModel(
 
     // --- CH+- key paging (browse panels): master toggle + per-direction skip counts ---
     // --- Recording ---
+    val recordingBackend: StateFlow<SettingsRepository.RecordingBackend> =
+        settings.recordingBackend.stateIn(
+            viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsRepository.RecordingBackend.AUTO,
+        )
+    fun setRecordingBackend(value: SettingsRepository.RecordingBackend) {
+        viewModelScope.launch { settings.setRecordingBackend(value) }
+    }
     val recordWhatImWatching: StateFlow<Boolean> =
         settings.recordWhatImWatching.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
     fun setRecordWhatImWatching(enabled: Boolean) { viewModelScope.launch { settings.setRecordWhatImWatching(enabled) } }
@@ -885,6 +893,26 @@ class SettingsViewModel(
         settings.navHideAfterMs.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), tv.own.owntv.core.settings.SettingsRepository.NavHideAfter.DEFAULT_MS)
     fun setNavHideAfterMs(ms: Int) {
         viewModelScope.launch { settings.setNavHideAfterMs(ms) }
+    }
+
+    /** Saved order is shared with Mobile. */
+    val navMenuOrder: StateFlow<List<tv.own.owntv.core.nav.MainSection>> =
+        settings.navMenuOrder.stateIn(
+            viewModelScope, SharingStarted.WhileSubscribed(5_000),
+            tv.own.owntv.core.nav.MainSection.browseOrder,
+        )
+
+    fun moveNavSection(section: tv.own.owntv.core.nav.MainSection, shift: Int) {
+        viewModelScope.launch {
+            val entries = settings.navMenuOrder.first().toMutableList()
+            val from = entries.indexOf(section)
+            if (from < 0) return@launch
+            val to = (from + shift).coerceIn(0, entries.lastIndex)
+            if (from != to) {
+                entries.add(to, entries.removeAt(from))
+                settings.setNavMenuOrder(entries)
+            }
+        }
     }
 
     /** Browse sections the user has hidden (STATIC mode only). */
@@ -1238,17 +1266,6 @@ class SettingsViewModel(
             live = live, movies = movies, series = series,
             preferHls = preferHls, catchupPreferHls = catchupPreferHls, makeDefault = isDefault, httpReferer = httpReferer,
         )
-    }
-
-    fun addJellyfin(name: String, connection: tv.own.owntv.core.jellyfin.JellyfinClient.Connection) =
-        runImport { importer.jellyfin(connection, name) }
-
-    fun editJellyfin(id: Long, name: String, connection: tv.own.owntv.core.jellyfin.JellyfinClient.Connection? = null) {
-        viewModelScope.launch { sourceEditor.editJellyfin(id, name, connection) }
-    }
-
-    fun signOutJellyfin(id: Long) {
-        viewModelScope.launch { sourceEditor.signOutJellyfin(id) }
     }
 
     // ---- "Test" on a saved playlist row ----
@@ -1655,41 +1672,6 @@ class SettingsViewModel(
     val tmdbApiKey: StateFlow<String> =
         settings.tmdbApiKey.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")
     fun setTmdbApiKey(key: String) { viewModelScope.launch { settings.setTmdbApiKey(key) } }
-
-    // ---- Skip intro & credits (TheIntroDB) ----
-    val skipChoices: StateFlow<tv.own.owntv.core.skip.SkipChoices> =
-        settings.skipChoices.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), tv.own.owntv.core.skip.SkipChoices())
-    fun setSkipMode(kind: tv.own.owntv.core.skip.SkipKind, mode: tv.own.owntv.core.skip.SkipMode) {
-        viewModelScope.launch { settings.setSkipMode(kind, mode) }
-    }
-    fun setSkipButtonShow(show: tv.own.owntv.core.skip.SkipButtonShow) {
-        viewModelScope.launch { settings.setSkipButtonShow(show) }
-    }
-    val theIntroDbApiKey: StateFlow<String> =
-        settings.theIntroDbApiKey.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")
-    /** The allowance the last lookup or check reported, so the row shows it without a call. */
-    val theIntroDbQuota get() = theIntroDb.quota
-    private val _theIntroDbStatus = MutableStateFlow<tv.own.owntv.core.skip.TheIntroDbAccount.Status?>(null)
-    /** The last Check result; null until one ran on this screen. */
-    val theIntroDbStatus: StateFlow<tv.own.owntv.core.skip.TheIntroDbAccount.Status?> = _theIntroDbStatus.asStateFlow()
-    private val _theIntroDbChecking = MutableStateFlow(false)
-    val theIntroDbChecking: StateFlow<Boolean> = _theIntroDbChecking.asStateFlow()
-
-    /** Saves [key] (blank = keyless) and checks it straight away. */
-    fun saveTheIntroDbKey(key: String) {
-        viewModelScope.launch {
-            settings.setTheIntroDbApiKey(key)
-            checkTheIntroDbNow()
-        }
-    }
-
-    fun checkTheIntroDb() { viewModelScope.launch { checkTheIntroDbNow() } }
-
-    private suspend fun checkTheIntroDbNow() {
-        _theIntroDbChecking.value = true
-        _theIntroDbStatus.value = runCatching { theIntroDb.check() }.getOrNull()
-        _theIntroDbChecking.value = false
-    }
 
     val metadataServerUrl: StateFlow<String> =
         settings.metadataServerUrl.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")

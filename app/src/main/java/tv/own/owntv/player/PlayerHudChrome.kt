@@ -11,11 +11,27 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.zIndex
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -99,9 +115,10 @@ internal fun TopBar(
             meta.seasonNumber?.let { add(stringResource(R.string.player_season_number, it)) }
         }.joinToString(stringResource(R.string.content_metadata_separator)).ifBlank { null }
     }
-    Row(modifier = modifier.fillMaxWidth().padding(20.dp), verticalAlignment = Alignment.Top) {
-      // Left half. Equal weight to the right half, so [centre] sits on the real midpoint of the screen
-      // rather than the midpoint of whatever space the title happened to leave over.
+    // A readable two-band HUD: channel/codec/active source + clock on top,
+    // Now/Next below with its own width rather than half the same row.
+    Column(modifier = modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 18.dp)) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
       Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
         CircleButton(OwnTVIcon.BACK, size = 40, onClick = onBack)
         Spacer(Modifier.width(14.dp))
@@ -113,14 +130,7 @@ internal fun TopBar(
         }
         Column(Modifier.weight(1f)) {
             val chipRow: @Composable () -> Unit = {
-                // One line: a chip that does not fit is left out whole. In a Row the last one was
-                // squeezed instead and broke mid-word ("STERE" / "O") when a long channel's chips
-                // outgrew the left half.
-                FlowRow(
-                    maxLines = 1,
-                    itemVerticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (ultraHdBadge) res?.let { UltraHdBadge(it) }
                     val durMin = (duration / 60000)
                     val parts = buildList {
@@ -130,11 +140,8 @@ internal fun TopBar(
                         addAll(if (ultraHdBadge) chips.filterNot { it == res } else chips)
                     }
                     parts.forEachIndexed { i, label ->
-                        // The dot travels with the chip after it, so a dropped chip never leaves one behind.
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (i > 0) Box(Modifier.size(3.dp).clip(CircleShape).background(hudInk.copy(alpha = 0.3f)))
-                            Text(label, style = tv.own.owntv.ui.theme.stageText(22, 700), color = hudInk.copy(alpha = 0.5f), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-                        }
+                        if (i > 0) Box(Modifier.size(3.dp).clip(CircleShape).background(hudInk.copy(alpha = 0.3f)))
+                        Text(label, style = tv.own.owntv.ui.theme.stageText(22, 700), color = hudInk.copy(alpha = 0.5f))
                     }
                     // The LIVE badge has left the top bar: live status belongs beside the timeline that
                     // describes it, so it is now the stateful badge at the right end of the dock's band A.
@@ -182,16 +189,25 @@ internal fun TopBar(
                 chipRow()
             }
         }
-      } // end left half
+      } // channel title, stream stats, Dispatcharr source
       if (centre != null) {
-          Spacer(Modifier.width(20.dp))
+          Spacer(Modifier.width(24.dp))
           centre()
-          Spacer(Modifier.width(20.dp))
       }
-      // Right half, pushed to the far edge. Same weight as the left, hence the true centring above.
-      Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.Top) {
-          if (trailing != null) trailing()
-      }
+    }
+    // The EPG has a separate wide region and can never squeeze "IN DIRETTA DOPO"
+    // to a few pixels next to the clock.
+    if (trailing != null) {
+        Spacer(Modifier.height(12.dp))
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+            Box(
+                Modifier.fillMaxWidth(
+                    if (tv.own.owntv.ui.theme.LocalTvReadabilityProfile.current ==
+                        tv.own.owntv.ui.theme.TvReadabilityProfile.LARGE) 1f else 0.86f
+                ),
+            ) { trailing() }
+        }
+    }
     }
 }
 
@@ -379,12 +395,12 @@ internal fun BottomBar(
     onPreviousChannel: (() -> Unit)? = null,
     onOtherChannels: (() -> Unit)? = null, otherChannelsCount: Int = 0,
     hasSources: Boolean = false,
+    sourcesFocus: FocusRequester? = null,
+    onReorderingChanged: (Boolean) -> Unit = {},
     onOpenDialog: (HudDialog) -> Unit, onPip: (() -> Unit)?, onAudioMode: (() -> Unit)?,
     onMultiview: (() -> Unit)? = null, onRecordThis: (() -> Unit)? = null, recordingThis: Boolean = false,
     /** Given to whichever timeline is drawn, so Left/Right with the controls hidden can land on it. */
     seekFocus: FocusRequester? = null,
-    /** The skip button, while it shows: Up from a film's timeline goes to it. */
-    seekUpFocus: FocusRequester? = null,
     onBack: () -> Unit,
 ) {
     // Changes only while rewound into the archive. The film position is read lower still, by
@@ -417,7 +433,7 @@ internal fun BottomBar(
                 Spacer(Modifier.height(10.dp))
             }
             !isLive && duration > 0 -> {
-                VodTimeline(player, position, duration, seekFocus, seekUpFocus)
+                VodTimeline(player, position, duration, seekFocus)
                 Spacer(Modifier.height(10.dp))
             }
             // A live channel with no archive has no timeline to scrub, but it still has a state to
@@ -427,19 +443,106 @@ internal fun BottomBar(
                 Spacer(Modifier.height(10.dp))
             }
         }
-        // Band B — the tools. Each cluster hugs its own screen edge and the gap between them is the
-        // slack a focused button expands into, so growth is always toward the centre: the left cluster
-        // pushes only the buttons to its right, the right cluster only those to its left. Walk either
-        // cluster outward-in and nothing you have already passed ever moves.
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().focusGroup()) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                // The ORDER comes from core's canonical list, not from the order these lines
-                // happen to be written in. Each control keeps its own composable and its own
-                // condition; only the sequence is shared, which is what makes this bar and the
-                // phone's read alike. The `when` is exhaustive, so a control added to the shared
-                // list cannot be silently missing here.
-                PlayerControl.clusterFor(tv = true, cluster = ControlCluster.MEDIA).forEach { control ->
-                    when (control) {
+        val settings = org.koin.compose.koinInject<tv.own.owntv.core.settings.SettingsRepository>()
+        val savedOrder by settings.tvPlayerControlOrder.collectAsStateWithLifecycle(PlayerControl.orderFor(tv = true))
+        val scope = rememberCoroutineScope()
+        var draft by remember { mutableStateOf<List<PlayerControl>?>(null) }
+        var moving by remember { mutableStateOf<PlayerControl?>(null) }
+        var confirmDown by remember { mutableStateOf(false) }
+        val qualities by player.videoQualities.collectAsStateWithLifecycle()
+        val order = draft ?: savedOrder
+        val visible = order.filter { control ->
+            when (control) {
+                PlayerControl.GO_LIVE -> onGoToLive != null && onScrubLive != null && (timeshiftOffsetSec ?: 0) > 1
+                PlayerControl.FAVOURITE -> onToggleFavorite != null
+                PlayerControl.CATCH_UP -> onOpenJumpBack != null
+                PlayerControl.PREVIOUS_CHANNEL -> onPreviousChannel != null
+                PlayerControl.OTHER_CHANNELS -> onOtherChannels != null
+                PlayerControl.SOURCES -> hasSources
+                PlayerControl.ENGINE -> onToggleCompatMode != null || onToggleVodEngine != null
+                PlayerControl.QUALITY -> qualities.isNotEmpty()
+                PlayerControl.MINI_PLAYER -> onPip != null
+                PlayerControl.AUDIO_ONLY -> onAudioMode != null
+                PlayerControl.MULTIVIEW -> onMultiview != null
+                PlayerControl.RECORD -> onRecordThis != null
+                PlayerControl.INFO -> onInfo != null
+                PlayerControl.REPORT -> infoOn && onReport != null
+                PlayerControl.MATCH, PlayerControl.BRIGHTNESS, PlayerControl.CHANNEL_LIST -> false
+                else -> true
+            }
+        }
+        val rowSize = (visible.size + 1) / 2
+        val focus = remember { PlayerControl.entries.associateWith { FocusRequester() } }
+        fun finishMove(save: Boolean) {
+            val result = draft
+            if (save && result != null) scope.launch { settings.setTvPlayerControlOrder(result) }
+            moving = null
+            confirmDown = false
+            draft = null
+            onReorderingChanged(false)
+        }
+        BackHandler(enabled = moving != null) { finishMove(false) }
+        DisposableEffect(Unit) { onDispose { onReorderingChanged(false) } }
+        LaunchedEffect(moving, visible) {
+            if (moving != null && moving !in visible) finishMove(false)
+        }
+        LaunchedEffect(moving, draft) {
+            val item = moving ?: return@LaunchedEffect
+            withFrameNanos { }
+            runCatching { focus.getValue(item).requestFocus() }
+        }
+        if (moving != null) Text(stringResource(R.string.tv_hud_reorder),
+            style = tv.own.owntv.ui.theme.stageText(18, 600), color = hudAccent)
+        Column(Modifier.fillMaxWidth().focusGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (rowSize > 0) visible.chunked(rowSize).forEach { row ->
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
+                    row.forEach { control ->
+                        key(control) {
+                            Box(Modifier
+                                .zIndex(if (moving == control) 1f else 0f)
+                                .scale(if (moving == control) 1.12f else 1f)
+                                .alpha(if (moving != null && moving != control) 0.45f else 1f)
+                                .then(if (moving == control) Modifier.background(hudAccent.copy(alpha = 0.24f), RoundedCornerShape(12.dp)).border(2.dp, hudAccent, RoundedCornerShape(12.dp)) else Modifier)
+                                .focusRequester(focus.getValue(control))
+                                .onPreviewKeyEvent { e ->
+                                    if (moving != control) return@onPreviewKeyEvent false
+                                    if (isPlayerOkKey(e.key)) {
+                                        if (e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == 0) confirmDown = true
+                                        if (e.type == KeyEventType.KeyUp && confirmDown) finishMove(true)
+                                        return@onPreviewKeyEvent true
+                                    }
+                                    val index = visible.indexOf(control)
+                                    val target = when (e.key) {
+                                        Key.DirectionLeft -> index - 1
+                                        Key.DirectionRight -> index + 1
+                                        Key.DirectionUp -> index - rowSize
+                                        Key.DirectionDown -> index + rowSize
+                                        else -> return@onPreviewKeyEvent false
+                                    }
+                                    if (e.type == KeyEventType.KeyDown && target in visible.indices) {
+                                        val list = order.toMutableList()
+                                        val from = list.indexOf(control)
+                                        val to = list.indexOf(visible[target])
+                                        list[from] = visible[target]
+                                        list[to] = control
+                                        draft = list
+                                    }
+                                    true
+                                }) {
+                                if (moving == control) {
+                                    OwnTVIcon(OwnTVIcon.CHEVRON, hudAccent, Modifier.align(Alignment.CenterStart).size(12.dp).rotate(180f))
+                                    OwnTVIcon(OwnTVIcon.CHEVRON, hudAccent, Modifier.align(Alignment.CenterEnd).size(12.dp))
+                                }
+                                Box(Modifier.padding(horizontal = if (moving == control) 12.dp else 0.dp)) {
+                                CompositionLocalProvider(LocalHudMoveAction provides {
+                                    if (moving == null) {
+                                        draft = savedOrder
+                                        confirmDown = false
+                                        moving = control
+                                        onReorderingChanged(true)
+                                    }
+                                }) {
+                                    when (control) {
                         // Go Live leads the media cluster, but only while there is actually a live
                         // edge to go back to: at the edge it is absent and the tools sit flush left,
                         // and falling behind inserts it and pushes them right. onGoToLive alone is
@@ -481,23 +584,9 @@ internal fun BottomBar(
                         // The same channel in another quality, category or playlist. Live only; the
                         // list is read when it opens.
                         PlayerControl.SOURCES -> if (hasSources) {
-                            CtrlButton(OwnTVIcon.PLAYLIST, label = stringResource(R.string.player_tool_sources)) { onOpenDialog(HudDialog.SOURCES) }
+                            CtrlButton(OwnTVIcon.PLAYLIST, label = stringResource(R.string.player_tool_sources), modifier = if (sourcesFocus != null) Modifier.focusRequester(sourcesFocus) else Modifier) { onOpenDialog(HudDialog.SOURCES) }
                         }
-                        // Belongs to the tools cluster; `clusterFor` never hands them to this loop.
-                        PlayerControl.BRIGHTNESS, PlayerControl.CHANNEL_LIST, PlayerControl.ENGINE,
-                        PlayerControl.ASPECT, PlayerControl.QUALITY, PlayerControl.MINI_PLAYER, PlayerControl.AUDIO_ONLY,
-                        PlayerControl.MULTIVIEW, PlayerControl.RECORD, PlayerControl.SLEEP_TIMER,
-                        PlayerControl.INFO, PlayerControl.REPORT,
-                        -> Unit
-                    }
-                }
-            }
-            Spacer(Modifier.weight(1f))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                // The ORDER is core's, exactly as in the media cluster above. Each control
-                // keeps its own composable and condition; only the sequence is shared.
-                PlayerControl.clusterFor(tv = true, cluster = ControlCluster.TOOLS).forEach { control ->
-                    when (control) {
+
                         PlayerControl.ENGINE -> {
                             // Live "compatibility mode" (Live TV + channels opened from the Guide):
                             // pin this channel to mpv. The pill shows the active engine and flips on
@@ -526,7 +615,6 @@ internal fun BottomBar(
                             ) { player.setZoomModeByUser(ZoomMode.entries[(zoomMode.ordinal + 1) % ZoomMode.entries.size]) }
                         // Only when this stream offers several; tinted while a pick overrides Auto.
                         PlayerControl.QUALITY -> {
-                            val qualities by player.videoQualities.collectAsStateWithLifecycle()
                             val pick by player.videoQualityPick.collectAsStateWithLifecycle()
                             if (qualities.isNotEmpty()) {
                                 CtrlButton(OwnTVIcon.VIDEO, active = pick != null, label = stringResource(R.string.player_tool_quality)) { onOpenDialog(HudDialog.QUALITY) }
@@ -578,12 +666,13 @@ internal fun BottomBar(
                         PlayerControl.REPORT -> if (infoOn && onReport != null) {
                             CtrlButton(OwnTVIcon.SHARE, label = stringResource(R.string.player_tool_report)) { onReport() }
                         }
-                        // Belongs to the media cluster; `clusterFor` never hands them to this loop.
-                        PlayerControl.GO_LIVE, PlayerControl.VOLUME, PlayerControl.BRIGHTNESS,
-                        PlayerControl.SPEED, PlayerControl.SUBTITLES, PlayerControl.AUDIO,
-                        PlayerControl.FAVOURITE, PlayerControl.CATCH_UP, PlayerControl.PREVIOUS_CHANNEL,
-                        PlayerControl.OTHER_CHANNELS, PlayerControl.MATCH, PlayerControl.SOURCES, PlayerControl.CHANNEL_LIST,
-                        -> Unit
+
+                                        PlayerControl.BRIGHTNESS, PlayerControl.CHANNEL_LIST -> Unit
+                                    }
+                                }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -600,7 +689,7 @@ private fun volumeIcon(volume: Int): OwnTVIcon = when {
 /** A film's seek bar and its two time caps — the only part of the dock that needs the position, so the
  *  only part that recomposes as it ticks. */
 @Composable
-private fun VodTimeline(player: PlaybackEngine, position: () -> Long, duration: Long, seekFocus: FocusRequester?, upFocus: FocusRequester?) {
+private fun VodTimeline(player: PlaybackEngine, position: () -> Long, duration: Long, seekFocus: FocusRequester?) {
     val seekStep by player.seekStepMs.collectAsStateWithLifecycle() // Settings -> Seek step
     val buffered by player.bufferedMs.collectAsStateWithLifecycle()
     val pos = position()
@@ -608,7 +697,7 @@ private fun VodTimeline(player: PlaybackEngine, position: () -> Long, duration: 
         TimeCap(formatTime(pos), Alignment.Start)
         Spacer(Modifier.width(12.dp))
         Box(Modifier.weight(1f)) {
-            SeekBar(positionMs = pos, durationMs = duration, bufferedMs = buffered, stepMs = seekStep, onSeek = { player.seekBy(it) }, focusRequester = seekFocus, upFocus = upFocus)
+            SeekBar(positionMs = pos, durationMs = duration, bufferedMs = buffered, stepMs = seekStep, onSeek = { player.seekBy(it) }, focusRequester = seekFocus)
         }
         Spacer(Modifier.width(12.dp))
         TimeCap(stringResource(R.string.player_time_remaining, formatTime((duration - pos).coerceAtLeast(0))), Alignment.End)
@@ -626,8 +715,6 @@ internal fun NextEpisodeCard(
     onPlayNow: () -> Unit,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
-    /** At the start of the end credits, staying means watching them: "Watch credits" instead of Cancel. */
-    atCredits: Boolean = false,
 ) {
     Column(
         modifier = modifier
@@ -660,66 +747,10 @@ internal fun NextEpisodeCard(
                 tinted = true,
             )
             tv.own.owntv.ui.stage.StageButton(
-                stringResource(if (atCredits) R.string.player_watch_credits else R.string.common_cancel),
+                stringResource(R.string.common_cancel),
                 onClick = onCancel,
                 icon = OwnTVIcon.CLOSE,
             )
         }
-    }
-}
-
-/** The skip button: "Skip intro", "Skip credits", "Next episode"… — one press does what it says. */
-@Composable
-internal fun SkipPill(
-    action: tv.own.owntv.player.SkipAction,
-    focus: FocusRequester,
-    onSkip: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    tv.own.owntv.ui.stage.StageButton(
-        stringResource(
-            when (action) {
-                tv.own.owntv.player.SkipAction.SKIP_INTRO -> R.string.player_skip_intro
-                tv.own.owntv.player.SkipAction.SKIP_RECAP -> R.string.player_skip_recap
-                tv.own.owntv.player.SkipAction.SKIP_CREDITS -> R.string.player_skip_credits
-                tv.own.owntv.player.SkipAction.SKIP_PREVIEW -> R.string.player_skip_preview
-                tv.own.owntv.player.SkipAction.NEXT_EPISODE -> R.string.content_action_next_episode
-            },
-        ),
-        onClick = onSkip,
-        modifier = modifier.focusRequester(focus),
-        icon = OwnTVIcon.SKIP_NEXT,
-        tinted = true,
-    )
-}
-
-/** The 3-second notice at the end credits when they are skipped automatically: any key stays on them. */
-@Composable
-internal fun NextEpisodeNotice(title: String, modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier
-            .widthIn(max = 360.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(hudShade(0.82f))
-            .padding(horizontal = 18.dp, vertical = 14.dp),
-    ) {
-        Text(
-            stringResource(R.string.content_action_next_episode),
-            style = tv.own.owntv.ui.theme.stageText(25, 600),
-            color = hudAccent,
-            fontWeight = FontWeight.Bold,
-        )
-        if (title.isNotEmpty()) {
-            Spacer(Modifier.height(4.dp))
-            Text(
-                title,
-                style = tv.own.owntv.ui.theme.stageText(25, 500),
-                color = hudInk,
-                maxLines = 1,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-            )
-        }
-        Spacer(Modifier.height(8.dp))
-        Text(stringResource(R.string.player_keep_credits), style = tv.own.owntv.ui.theme.stageText(20, 500), color = hudInk)
     }
 }

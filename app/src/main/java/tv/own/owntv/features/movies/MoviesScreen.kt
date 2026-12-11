@@ -72,7 +72,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
@@ -200,7 +199,7 @@ fun MoviesScreen(
     // un-Favourite while on the Favorites category), it's gone from the paged list, so we re-focus the
     // nearest surviving neighbour by position instead of escaping to the category rail.
     var contextMovieId by remember { mutableStateOf<Long?>(null) }
-    var contextMovieIndex by remember { mutableIntStateOf(-1) }
+    var contextMovieIndex by remember { mutableStateOf(-1) }
     val contextFocus = remember { FocusRequester() }
     val selectedProgress by vm.selectedProgress.collectAsStateWithLifecycle()
     val movieProgress by vm.movieProgress.collectAsStateWithLifecycle()
@@ -210,9 +209,7 @@ fun MoviesScreen(
     // Global external-player toggle: never mount the fullscreen in-app player (it spins up mpv)
     // when playback is handed to an external app.
     val externalPlayerOn by vm.externalPlayerOn.collectAsStateWithLifecycle()
-    val goFullscreen: (MovieEntity) -> Unit = {
-        if (!externalPlayerOn || tv.own.owntv.core.jellyfin.isJellyfinCatalogItem(it.streamUrl)) onFullscreen()
-    }
+    val goFullscreen: () -> Unit = { if (!externalPlayerOn) onFullscreen() }
 
     val selectedIndex = railItems.indexOfFirst { it.key == selectedKey }.coerceAtLeast(0)
     val selectedItem = railItems.getOrNull(selectedIndex)
@@ -226,8 +223,8 @@ fun MoviesScreen(
             val pos = vm.savedPositionMs(m)
             when {
                 resumeMode == SettingsRepository.ResumeMode.ASK && pos >= 10_000 -> resumePrompt = m to pos
-                resumeMode == SettingsRepository.ResumeMode.AUTO && pos > 0 -> { vm.play(m, pos); goFullscreen(m) }
-                else -> { vm.play(m, 0); goFullscreen(m) }
+                resumeMode == SettingsRepository.ResumeMode.AUTO && pos > 0 -> { vm.play(m, pos); goFullscreen() }
+                else -> { vm.play(m, 0); goFullscreen() }
             }
         }
     }
@@ -873,8 +870,8 @@ fun MoviesScreen(
     resumePrompt?.let { (m, pos) ->
         ResumeDialog(
             positionMs = pos,
-            onResume = { resumePrompt = null; vm.play(m, pos); goFullscreen(m) },
-            onStartOver = { resumePrompt = null; vm.play(m, 0); goFullscreen(m) },
+            onResume = { resumePrompt = null; vm.play(m, pos); goFullscreen() },
+            onStartOver = { resumePrompt = null; vm.play(m, 0); goFullscreen() },
             onDismiss = { resumePrompt = null },
         )
     }
@@ -898,7 +895,7 @@ fun MoviesScreen(
                 trailerKey?.let { contextMovie = null; trailerTitle = m.name; trailerVideoKey = it }
             })
             // One-off external playback, independent of the global "External player" toggle.
-            if (!tv.own.owntv.core.jellyfin.isJellyfinCatalogItem(m.streamUrl)) add(MenuAction("play_external", stringResource(R.string.content_play_external_short), OwnTVIcon.EXTERNAL, group = VodGroupWatch) {
+            add(MenuAction("play_external", stringResource(R.string.content_play_external_short), OwnTVIcon.EXTERNAL, group = VodGroupWatch) {
                 contextMovie = null; vm.playExternal(m)
             })
             add(MenuAction("favourite", stringResource(if (favoriteIds.contains(m.id)) R.string.content_remove_favourite else R.string.content_add_favourite), OwnTVIcon.FAVORITE, group = VodGroupLibrary) {
@@ -948,9 +945,6 @@ fun MoviesScreen(
                     contextMovie = null; setTmdbNameMovie = m
                 })
             }
-            add(MenuAction(tv.own.owntv.core.menu.CHECK_THEINTRODB_ACTION, stringResource(R.string.content_check_theintrodb), OwnTVIcon.SKIP_NEXT, group = VodGroupDetails) {
-                contextMovie = null; tv.own.owntv.features.settings.TheIntroDbCheckRequests.movie(m)
-            })
             add(MenuAction("delete_subtitles", stringResource(R.string.content_delete_subtitles), OwnTVIcon.SUBTITLE, group = VodGroupDetails) {
                 if (contextMovieSubs.isNotEmpty()) showDeleteSubs = true
             })

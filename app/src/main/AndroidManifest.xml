@@ -47,14 +47,6 @@
          without it Search would hide the microphone even where one exists. -->
     <queries>
         <intent>
-            <action android:name="android.intent.action.VIEW" />
-            <data android:scheme="content" android:mimeType="video/*" />
-        </intent>
-        <intent>
-            <action android:name="android.intent.action.VIEW" />
-            <data android:scheme="content" android:mimeType="audio/*" />
-        </intent>
-        <intent>
             <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
         </intent>
     </queries>
@@ -62,13 +54,14 @@
     <application
         android:name=".OwnTVApp"
         android:allowBackup="false"
-        android:banner="@drawable/owntv_banner_eggshell"
+        android:banner="@drawable/owntv_firetv_launcher_pixel"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
-        android:icon="@mipmap/owntv_icon_eggshell"
+        android:icon="@drawable/owntv_firetv_launcher_pixel"
         android:label="@string/app_name"
+        android:logo="@drawable/owntv_firetv_launcher_pixel"
         android:requestLegacyExternalStorage="true"
-        android:roundIcon="@mipmap/owntv_icon_eggshell"
+        android:roundIcon="@drawable/owntv_firetv_launcher_pixel"
         android:supportsRtl="true"
         android:theme="@style/Theme.OwnTV"
         android:usesCleartextTraffic="true">
@@ -97,8 +90,7 @@
         </provider>
 
         <!-- One launcher activity per icon colour (core's AppIcon); AppIconSwitcher keeps exactly one
-             enabled. MainActivity is the default (Eggshell) and keeps its name, so an icon placed before this change still
-             opens the app. Each carries its own icon, banner and launch-screen theme, and ALL intent
+             enabled. Pixel is the TV default; the other colour activities remain selectable. All carry the same fixed Pixel launcher artwork on Fire TV; each keeps its own launch-screen theme, and ALL intent
              filters: a disabled activity resolves nothing, so the owntv:// links always reach the enabled
              one. LEANBACK_LAUNCHER shows it on TV launchers; LAUNCHER on phone/tablet/box home screens.
              configChanges: a remote waking up (keyboard/navigation), an HDR or frame-rate mode switch
@@ -109,14 +101,14 @@
              the window resizes the activity, which screenSize|smallestScreenSize|screenLayout keep alive. -->
         <activity
             android:name=".MainActivityPetrol"
-            android:banner="@drawable/owntv_banner_petrol"
+            android:banner="@drawable/owntv_firetv_launcher_pixel"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/owntv_icon_petrol"
+            android:icon="@drawable/owntv_firetv_launcher_pixel"
             android:configChanges="keyboard|keyboardHidden|navigation|screenSize|smallestScreenSize|screenLayout|orientation|uiMode|density|colorMode"
             android:launchMode="singleTop"
             android:supportsPictureInPicture="true"
-            android:roundIcon="@mipmap/owntv_icon_petrol"
+            android:roundIcon="@drawable/owntv_firetv_launcher_pixel"
             android:theme="@style/Theme.OwnTV.Starting.Petrol"
             android:windowSoftInputMode="adjustPan">
             <intent-filter>
@@ -136,14 +128,14 @@
 
         <activity
             android:name=".MainActivitySunflower"
-            android:banner="@drawable/owntv_banner_sunflower"
+            android:banner="@drawable/owntv_firetv_launcher_pixel"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/owntv_icon_sunflower"
+            android:icon="@drawable/owntv_firetv_launcher_pixel"
             android:configChanges="keyboard|keyboardHidden|navigation|screenSize|smallestScreenSize|screenLayout|orientation|uiMode|density|colorMode"
             android:launchMode="singleTop"
             android:supportsPictureInPicture="true"
-            android:roundIcon="@mipmap/owntv_icon_sunflower"
+            android:roundIcon="@drawable/owntv_firetv_launcher_pixel"
             android:theme="@style/Theme.OwnTV.Starting.Sunflower"
             android:windowSoftInputMode="adjustPan">
             <intent-filter>
@@ -163,14 +155,14 @@
 
         <activity
             android:name=".MainActivityCobalt"
-            android:banner="@drawable/owntv_banner_cobalt"
+            android:banner="@drawable/owntv_firetv_launcher_pixel"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/owntv_icon_cobalt"
+            android:icon="@drawable/owntv_firetv_launcher_pixel"
             android:configChanges="keyboard|keyboardHidden|navigation|screenSize|smallestScreenSize|screenLayout|orientation|uiMode|density|colorMode"
             android:launchMode="singleTop"
             android:supportsPictureInPicture="true"
-            android:roundIcon="@mipmap/owntv_icon_cobalt"
+            android:roundIcon="@drawable/owntv_firetv_launcher_pixel"
             android:theme="@style/Theme.OwnTV.Starting.Cobalt"
             android:windowSoftInputMode="adjustPan">
             <intent-filter>
@@ -190,14 +182,14 @@
 
         <activity
             android:name=".MainActivityTomato"
-            android:banner="@drawable/owntv_banner_tomato"
+            android:banner="@drawable/owntv_firetv_launcher_pixel"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/owntv_icon_tomato"
+            android:icon="@drawable/owntv_firetv_launcher_pixel"
             android:configChanges="keyboard|keyboardHidden|navigation|screenSize|smallestScreenSize|screenLayout|orientation|uiMode|density|colorMode"
             android:launchMode="singleTop"
             android:supportsPictureInPicture="true"
-            android:roundIcon="@mipmap/owntv_icon_tomato"
+            android:roundIcon="@drawable/owntv_firetv_launcher_pixel"
             android:theme="@style/Theme.OwnTV.Starting.Tomato"
             android:windowSoftInputMode="adjustPan">
             <intent-filter>
@@ -217,14 +209,14 @@
 
         <activity
             android:name=".MainActivityBoard"
-            android:banner="@drawable/owntv_banner_board"
+            android:banner="@drawable/owntv_firetv_launcher_pixel"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/owntv_icon_board"
+            android:icon="@drawable/owntv_firetv_launcher_pixel"
             android:configChanges="keyboard|keyboardHidden|navigation|screenSize|smallestScreenSize|screenLayout|orientation|uiMode|density|colorMode"
             android:launchMode="singleTop"
             android:supportsPictureInPicture="true"
-            android:roundIcon="@mipmap/owntv_icon_board"
+            android:roundIcon="@drawable/owntv_firetv_launcher_pixel"
             android:theme="@style/Theme.OwnTV.Starting.Board"
             android:windowSoftInputMode="adjustPan">
             <intent-filter>
@@ -244,14 +236,14 @@
 
         <activity
             android:name=".MainActivity"
-            android:banner="@drawable/owntv_banner_eggshell"
-            android:enabled="true"
+            android:banner="@drawable/owntv_firetv_launcher_pixel"
+            android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/owntv_icon_eggshell"
+            android:icon="@drawable/owntv_firetv_launcher_pixel"
             android:configChanges="keyboard|keyboardHidden|navigation|screenSize|smallestScreenSize|screenLayout|orientation|uiMode|density|colorMode"
             android:launchMode="singleTop"
             android:supportsPictureInPicture="true"
-            android:roundIcon="@mipmap/owntv_icon_eggshell"
+            android:roundIcon="@drawable/owntv_firetv_launcher_pixel"
             android:theme="@style/Theme.OwnTV.Starting.Eggshell"
             android:windowSoftInputMode="adjustPan">
             <intent-filter>
@@ -271,14 +263,14 @@
 
         <activity
             android:name=".MainActivityOlive"
-            android:banner="@drawable/owntv_banner_olive"
+            android:banner="@drawable/owntv_firetv_launcher_pixel"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/owntv_icon_olive"
+            android:icon="@drawable/owntv_firetv_launcher_pixel"
             android:configChanges="keyboard|keyboardHidden|navigation|screenSize|smallestScreenSize|screenLayout|orientation|uiMode|density|colorMode"
             android:launchMode="singleTop"
             android:supportsPictureInPicture="true"
-            android:roundIcon="@mipmap/owntv_icon_olive"
+            android:roundIcon="@drawable/owntv_firetv_launcher_pixel"
             android:theme="@style/Theme.OwnTV.Starting.Olive"
             android:windowSoftInputMode="adjustPan">
             <intent-filter>
@@ -298,14 +290,14 @@
 
         <activity
             android:name=".MainActivityOliveCream"
-            android:banner="@drawable/owntv_banner_olive_cream"
+            android:banner="@drawable/owntv_firetv_launcher_pixel"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/owntv_icon_olive_cream"
+            android:icon="@drawable/owntv_firetv_launcher_pixel"
             android:configChanges="keyboard|keyboardHidden|navigation|screenSize|smallestScreenSize|screenLayout|orientation|uiMode|density|colorMode"
             android:launchMode="singleTop"
             android:supportsPictureInPicture="true"
-            android:roundIcon="@mipmap/owntv_icon_olive_cream"
+            android:roundIcon="@drawable/owntv_firetv_launcher_pixel"
             android:theme="@style/Theme.OwnTV.Starting.OliveCream"
             android:windowSoftInputMode="adjustPan">
             <intent-filter>
@@ -326,14 +318,14 @@
 
         <activity
             android:name=".MainActivityPixel"
-            android:banner="@drawable/owntv_banner_pixel"
-            android:enabled="false"
+            android:banner="@drawable/owntv_firetv_launcher_pixel"
+            android:enabled="true"
             android:exported="true"
-            android:icon="@mipmap/owntv_icon_pixel"
+            android:icon="@drawable/owntv_firetv_launcher_pixel"
             android:configChanges="keyboard|keyboardHidden|navigation|screenSize|smallestScreenSize|screenLayout|orientation|uiMode|density|colorMode"
             android:launchMode="singleTop"
             android:supportsPictureInPicture="true"
-            android:roundIcon="@mipmap/owntv_icon_pixel"
+            android:roundIcon="@drawable/owntv_firetv_launcher_pixel"
             android:theme="@style/Theme.OwnTV.Starting.Pixel"
             android:windowSoftInputMode="adjustPan">
             <intent-filter>

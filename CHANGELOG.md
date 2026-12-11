@@ -9,22 +9,7 @@
 
 ## v5.2.3 — unreleased
 
-**Database v58**
-
 ### ✨ New features
-- **🎵 Music player with lyrics, album covers, shuffle and repeat**
-- **Local file resume, folder search and file deletion**
-- **📁 Files section for local video and audio, including USB storage**
-- **Grid and List views in Files**, with thumbnails and details for the selected file
-- **Connect to Jellyfin and browse its movie and series libraries**
-- **Jellyfin movie and episode playback with synced resume and watched status**
-- **Jellyfin music, server lyrics, and intro and credits markers**
-- **Local or WebDAV server destinations for movie and episode downloads**
-- **⏭️ Skip intro, recap, end credits and preview, from TheIntroDB**
-- **🎬 Next-episode countdown starts with the end credits**
-- **🔑 Settings › Content & metadata › TheIntroDB, with an optional API key**
-- **🔍 "Check TheIntroDB" in the long-press menu of films, series and episodes**
-- **⏱️ Skip button can stay for the first 30 seconds**
 - **📅 TV Guide keeps the category you left, and CH+/CH− step through its list after you pick a channel** (community PR #370 by @Quad-Plex)
 - **⏭️ CH+/CH− page the programme list and the catch-up list (#373)**
 - **📼 "Prefer HLS for catch-up" on each Xtream playlist (#364)**
@@ -45,25 +30,7 @@
 - **🔄 Playlist menu: Re-sync first (#385)**
 - **🗑️ Customize: Delete in the side panel of a category you created**
 
-- **❤️ Remote shortcuts "Add or remove favorite" and "Record or download"** (rebuilt from community PR #389 by @Pax24fr)
-- **⬅️ Move window: ◀ goes to Cancel, ▶ to Save**
-- **📊 Settings: TheIntroDB's daily allowance beside its row; TMDB with your own key says "No daily limit"**
-- **🕐 "Save watch history" for Live TV, Movies and Series, and "Allow downloads", in Settings › Watching & recording (#401)** (community PR #402 by @Zokii0)
-- **🔐 DRM: the newer Kodi `drm` and `drm_legacy` playlist lines (#393)**
-
 ### 🐛 Fixes
-- **📺 Channel list over the player keeps "now playing" and progress up to date**
-- **📺 Live TV: rows, the LIVE NOW / NEXT card and the channel banner move on when a programme ends (#400)**
-- **📏 Player top bar: "Live next" is readable instead of cut to a few letters**
-- **🎬 Stalker films play on portals that need the film's file first, and say so when a film cannot open (#390)**
-- **🎞️ Stalker films and episodes play on portals that list their files by storage address (#397)** (community PR ahXN00/OwnTV_Core#98 by @imom39a)
-- **🎯 Stalker films no longer play another title on some portals, and open faster there**
-- **⏳ Stalker: a film or episode opened while the playlist is still loading is no longer refused (#398)** (community PR ahXN00/OwnTV_Core#99 by @imom39a)
-- **🎬 A film that cannot open closes the player instead of leaving the previous film's title and Retry on screen**
-- **🔄 Local sync: synced episodes and films show in Continue Watching straight away (#394)**
-- **🛟 No "restore did not finish" flash during a local sync (#394)**
-- **💬 Short notices show on every screen, not only in the player**
-- **🌐 Update check asks again when GitHub briefly fails**
 - **⌨️ Text fields in popups open the keyboard with focus every time**
 - **🔒 A Merge restore or a sync with the phone no longer removes a category lock**
 - **🔍 Search picked on the rail keeps focus on the rail, like every other section**
@@ -85,20 +52,6 @@
 - **🏠 Live TV: Home or the screensaver while a channel opens no longer plays it behind the home screen; it comes back on return**
 - **🧭 Home: the channel or film you just watched is shown first in Keep watching, not hidden off-screen**
 - **🔤 Local subtitles: UTF-8 files no longer show Chinese characters**
-- **⏪ Catch-up of interlaced channels plays smoothly on mpv, on the hardware decoder**
-- **📏 Catch-up scrub bar shows the programme's real length**
-- **🔊 Surround failsafe no longer cuts the sound on interlaced channels**
-- **🔐 Pause and rewind works on AES-128 encrypted HLS channels**
-- **📺 Continue chip and "Last channel" no longer show a channel from a deleted playlist**
-- **🏷️ Player: the info line at the top stays on one line (no more "STERE/O")**
-- **📺 "All channels" stays in Live TV while the playlist has channels with no category (#404)**
-- **📺 With "All channels" hidden, switching playlist no longer opens a category of the previous one**
-- **📅 Guides packed as .xz load (#409)**
-- **🔁 LAN auto-sync works while a VPN is on (#408)** (community PR ahXN00/OwnTV_Core#105 by @Nyx787)
-- **🧩 Multiview no longer keeps the full-screen channel playing hidden behind the grid**
-- **⏪ Timeshift: leaving a channel frees the provider's connection at once**
-- **📡 Stalker: a channel the portal gives no link for moves to the next engine**
-- **🧊 A live channel that freezes after playing on ExoPlayer is tried once on mpv**
 
 ## v5.2.2 — 2026-11-09
 

@@ -134,11 +134,6 @@ multiplier at visibly different sizes.
 External subtitles come from **OpenSubtitles** (own account, remote sign-in by QR + PIN) or a
 **local file**, with a timing row in the Subtitles menu (◀ ▶ 0.1 s, OK = back to zero).
 
-**Skip intro, recap, end credits and preview** come from **TheIntroDB** (by the title's TMDB id, asked
-from the device, optional personal key, kept in memory only). Per part: Off, a button, or skip
-automatically; known end credits start the next-episode card and count the title as watched. "Check
-TheIntroDB" in the film, series and episode long-press menus shows what the service has for a title.
-
 ### 2.5 Player HUD
 
 Scrubbable seek bar · previous/next through the episode queue · play/pause · audio, subtitle and
@@ -184,8 +179,6 @@ for 6 s) · Play after a pause of over a minute on live goes back to the live ed
 ---
 
 ## 3. Browse
-
-Jellyfin servers appear in the playlist switcher. OwnTV can sign in with Quick Connect or a password and sync movies, shows, seasons and episodes for browsing and search. Movies and episodes play inside OwnTV with two-way resume and watched status. Files includes a Jellyfin music browser with live server listings and lyrics. Downloads can save to the device or a writable WebDAV folder that Jellyfin scans.
 
 ### 3.1 Home
 
@@ -291,14 +284,14 @@ section gets the series it files among its films.
 The **Stage** interface (designed in #227) is the app's one interface. Every screen sits on a full-width Stage page in the
 **Plus Jakarta Sans** font, with one line-icon set, CSS-exact focus glows and a shared Stage popup kit.
 
-- **Navigation rail** — Search, Home, Live TV, Sports, TV Guide, Movies, Series, Downloads, Files and More, the
+- **Navigation rail** — Search, Home, Live TV, Sports, TV Guide, Movies, Series, Downloads and More, the
   wordmark at the top and the profile's avatar (or own picture) at the bottom; a **Now playing** item
   appears while something is docked or in Audio mode. Settings → Layout → **Navigation**: **Floating**
   (a capsule over the content that opens on ◀ and hides after 2 / 4 / 8 s) or **Docked** (always
   present, content reflows; recommended); **Size** Compact / Normal / Wide (+ counts and profile line)
   / Extra wide (+ a details line per item); **Length** Fit to items / Full height; **Widen on focus** (off by default)
   for Docked + Compact (off by default); **Menu items** Dynamic (follows the playlist) or Static (tick Home, Live TV,
-  TV Guide, Movies, Series, Downloads, Files; Search and More are never hideable). ▶ out of the rail always
+  TV Guide, Movies, Series, Downloads; Search and More are never hideable). ▶ out of the rail always
   returns to the exact control left from.
 - **Top-right cluster** — the **Continue** pill (Resume / Play / Next episode / Last channel), the
   playlist pill, and a large clock with date and weather in user-chosen colours. **Audio mode** rests
@@ -385,8 +378,7 @@ again on every wake.
 - **Several XMLTV feeds:** the order in EPG Sources is the guide priority — where two feeds list one
   channel, the higher one is drawn and a lower one only fills its gaps.
 - **Multiple XMLTV feeds** merge into one guide. Opt-in: importing a playlist does not auto-download
-  its guide. Each feed can use its own channel logos and has its own auto-refresh interval. Feeds may
-  be plain XML, `.gz` or `.xz`.
+  its guide. Each feed can use its own channel logos and has its own auto-refresh interval.
 - **Performance** — pre-loaded in the background; only your channels' programmes are stored; a
   malformed tag no longer aborts the guide; batched loading instead of a query per row.
 
@@ -444,13 +436,6 @@ exception. Sources can be shared between profiles, and profiles switch without l
 
 ## 7. Downloads & storage
 
-**Files** browses internal, removable and app storage independently of playlists. It sorts local
-video and audio, queues the selected folder, and picks up subtitles with a matching filename.
-The TV remembers the selected Grid or List view and shows thumbnails and details as focus moves.
-Folders offer search, lazy item counts, and confirmed deletion for media outside the current playback.
-The full-screen audio player has album art, a waveform, timed lyrics, a folder queue with shuffle and
-repeat, and an ambient display. Local resume belongs to the active profile and stays on the device.
-
 Offline downloads for films and episodes (never live channels) — singly or a whole season — with
 pause, resume, retry, delete and play in an external player, shown on the Downloads screen (3.2) with
 live speed and time left. Downloads continue when the app leaves the screen. The download folder is
@@ -480,12 +465,12 @@ their group.
 | **Sources & guide** | Playlists, EPG sources · EPG time offset, Programme reminders, Reminder time, Guide days to keep, Catch-up time zone (+ per playlist) |
 | **Appearance** | Theme, Accent color, Focus highlight, Glass & background, Ambient Glow (Dark + Glass off only), Fonts & text size, Popup size, UI zoom, Animations, Date, time & weather — with a live Home preview |
 | **Layout** | Navigation, Live TV layout, Live TV opens in, Movies & Series layout, Panel widths, Guide column widths, Browsing & lists, Home screen, Long-press menus, Remote shortcuts |
-| **Content & metadata** | Customize categories & items; Metadata: TMDB, TheIntroDB; Subtitles: OpenSubtitles |
+| **Content & metadata** | Customize categories & items, Metadata (TMDB), OpenSubtitles |
 | **Player** | Live TV / Movies & Series player (+ per playlist), saved choices, External player · Film buffer, Network timeout, Reconnect attempts |
 | **Picture** | Hardware decoding, Prefer SDR, Maximum video quality, Tunneled playback, Default zoom, saved zoom · Auto frame rate, Pause during the switch, Match resolution |
 | **Sound & subtitles** | Default volume, Surround, Dolby/DTS passthrough, Night mode, Volume leveling, Audio sync (+ saved) · Preferred audio / subtitle language, Subtitle appearance |
 | **Live TV** | Channel numbers, Live preview, Preview audio, OK previews first, Pause and rewind live TV, Rewind length, Resume a saved channel, Left and right rewind · Live latency, Pre-buffer, Give up after (each + per playlist) |
-| **Watching & recording** | Seek step, Live rewind step, Resume playback, Auto-play next episode · Multiview, Max tiles, Mini-player, Picture-in-picture when leaving the app · Recording: keep one stream free, record what I'm watching, start early, keep going after the end · Profile (the one in use): Save watch history (Live TV / Movies / Series, in the panel), Allow downloads |
+| **Watching & recording** | Seek step, Live rewind step, Resume playback, Auto-play next episode · Multiview, Max tiles, Mini-player, Picture-in-picture when leaving the app · Recording: keep one stream free, record what I'm watching, start early, keep going after the end |
 | **App** | Language, App icon, Accent-colored logo, App startup, Auto start on boot / on wake-up, Check for updates (+ on startup) · Proxy, DNS · Measured stream stats, Detailed playback logging |
 
 - **Appearance** — any accent colour (presets, hex, a saturation square and hue bar as separate focus

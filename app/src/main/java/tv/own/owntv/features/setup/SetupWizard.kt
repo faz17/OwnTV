@@ -171,12 +171,6 @@ fun Onboarding(firstRun: Boolean, onDone: (Long?) -> Unit, onCancel: () -> Unit,
                 onBack = { vm.stopRemoteListener(); step = Step.ADD_CONTENT },
             )
             Step.ADD_SOURCE -> AddSourceScreen(
-                onStartJellyfin = { name, connection ->
-                    importName = name.ifBlank { connection.server.name }
-                    vm.startJellyfin(importName!!, connection)
-                    importOrigin = Step.ADD_SOURCE
-                    step = Step.IMPORTING
-                },
                 onStartXtream = { name, server, user, pass, ua, ref, epg, refresh, live, movies, series, _, preferHls, catchupPreferHls ->
                     importName = name.ifBlank { defaultIptvName }
                     vm.startXtream(importName!!, server, user, pass, ua, epg, refresh, live, movies, series, preferHls, catchupPreferHls, httpReferer = ref)
@@ -718,15 +712,13 @@ private fun ImportProgressStep(
                 next = WizardAction(stringResource(R.string.setup_continue), onContinue, rememberFirstFocus()),
                 onBack = onContinue,
             ) {
-                if (state.offerGuide) {
-                    StageSettingRow(
-                        icon = OwnTVIcon.EPG,
-                        title = stringResource(R.string.setup_add_guide),
-                        desc = stringResource(R.string.setup_add_guide_line),
-                        value = SettingValue.Opens(null),
-                        onClick = onAddGuide,
-                    )
-                }
+                StageSettingRow(
+                    icon = OwnTVIcon.EPG,
+                    title = stringResource(R.string.setup_add_guide),
+                    desc = stringResource(R.string.setup_add_guide_line),
+                    value = SettingValue.Opens(null),
+                    onClick = onAddGuide,
+                )
             }
         }
         is SourceImporter.ImportState.Failed -> WizardFrame(

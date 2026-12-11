@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tv_nav_label_overflow">Long menu labels</string>
+    <string name="tv_nav_overflow_ellipsis">Ellipsis</string>
+    <string name="tv_nav_overflow_shrink">Fit text</string>
+    <string name="tv_nav_overflow_expand">Fit rail to text</string>
+    <string name="tv_nav_overflow_marquee">Scroll once on focus</string>
+    <string name="tv_more_hide">Hide More panel</string>
+    <string name="tv_more_hide_desc">Hide the side panel in Settings; Back brings it back.</string>
+    <string name="tv_live_auto_fullscreen">Automatic live fullscreen</string>
+    <string name="tv_live_auto_fullscreen_desc">After entering Live TV, open the focused channel after inactivity.</string>
+    <string name="tv_hud_reorder">Move controls: arrows, OK to save, Back to cancel</string>
+</resources>

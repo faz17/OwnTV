@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tv_nav_label_overflow">Etichette lunghe del menu</string>
+    <string name="tv_nav_overflow_ellipsis">Puntini</string>
+    <string name="tv_nav_overflow_shrink">Adatta testo</string>
+    <string name="tv_nav_overflow_expand">Adatta barra al testo</string>
+    <string name="tv_nav_overflow_marquee">Scorri una volta al focus</string>
+    <string name="tv_more_hide">Nascondi pannello Altro</string>
+    <string name="tv_more_hide_desc">Nasconde il pannello laterale nelle impostazioni; Indietro lo fa ricomparire.</string>
+    <string name="tv_live_auto_fullscreen">Schermo intero automatico Live TV</string>
+    <string name="tv_live_auto_fullscreen_desc">Dopo l’ingresso in TV in diretta, apre il canale selezionato dopo un periodo di inattività.</string>
+    <string name="tv_hud_reorder">Sposta comandi: frecce, OK per salvare, Indietro per annullare</string>
+</resources>
