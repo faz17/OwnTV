@@ -28,6 +28,9 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import org.koin.android.ext.android.get
 import org.koin.android.ext.android.inject
 import org.koin.androidx.compose.koinViewModel
@@ -97,6 +100,8 @@ open class MainActivity : ComponentActivity() {
     @Volatile
     private var startupSettled = false
 
+    private val refreshSettings: tv.own.owntv.core.settings.SettingsRepository by inject()
+    private val autoRefresh: tv.own.owntv.core.sync.AutoRefresh by inject()
     private val player: tv.own.owntv.player.OwnTVPlayer by inject()
     private val engines: tv.own.owntv.player.PlaybackEngines by inject()
     private val visibility: tv.own.owntv.core.player.PlaybackVisibilityWatch by inject()
@@ -170,7 +175,7 @@ open class MainActivity : ComponentActivity() {
         visibility.activityStarted()
         // Staleness-based auto refresh on resume (interval modes only — STARTUP is cold-start only). The
         // ViewModel throttles this internally so a quick toggle doesn't re-run the check.
-        shellViewModel.checkAutoRefresh(includeStartup = false)
+        lifecycleScope.launch { autoRefresh.check(includeStartup = false) }
     }
 
     /**
@@ -241,6 +246,11 @@ open class MainActivity : ComponentActivity() {
                 )
             }
             return
+        }
+        lifecycleScope.launch {
+            DatabaseUpgrade.running.first { !it }
+            refreshSettings.activeProfileId.first { it >= 0 }
+            autoRefresh.check(includeStartup = true)
         }
         Perf.stamp("db-probed") // main thread was blocked here: everything above is pre-composition
         setContent {
@@ -379,10 +389,6 @@ open class MainActivity : ComponentActivity() {
                 }
             }
 
-            // "Refresh on startup" — re-sync sources once the active profile is known.
-            LaunchedEffect(activeProfileId) {
-                if ((activeProfileId ?: -1L) >= 0L) viewModel.checkAutoRefresh(includeStartup = true)
-            }
 
             OwnTVTheme(
                 themeMode = themeMode,

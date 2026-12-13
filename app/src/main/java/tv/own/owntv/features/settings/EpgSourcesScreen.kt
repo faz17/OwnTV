@@ -89,7 +89,7 @@ fun EpgSourcesScreen(onBack: () -> Unit, modifier: Modifier = Modifier, startOnA
             onSave = { name, url, ua, autoRefresh, useLogos ->
                 val e = editing
                 if (e == null) vm.add(name, url, ua, autoRefresh, useLogos)
-                else { vm.update(e, name, url, ua); vm.setAutoRefresh(e, autoRefresh); vm.setUseLogos(e, useLogos) }
+                else vm.update(e, name, url, ua, autoRefresh, useLogos)
                 adding = false; editing = null
             },
             onCancel = { adding = false; editing = null },
