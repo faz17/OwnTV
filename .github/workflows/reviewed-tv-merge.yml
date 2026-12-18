@@ -21,7 +21,7 @@ jobs:
         run: |
           set -euo pipefail
           git fetch origin integration/tv-5.2.3-dispatcharr
-          git checkout --detach 9ee721d58a2583c49b5355e619311ae46ea00b96
+          git checkout --detach 28ef6adf82b5e4ed32d59367e51f15aef8c02716
       - uses: actions/checkout@v4
         with:
           repository: faz17/OwnTV_Core
