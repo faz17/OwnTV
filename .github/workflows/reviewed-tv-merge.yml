@@ -77,6 +77,7 @@ jobs:
             for f in /tmp/tv-i18n.log /tmp/tv-build.log; do
               if [ -f "$f" ]; then
                 echo "=== $(basename "$f") ==="
+                tail -n 250 "$f"
                 grep -E '(^e: |^error:|^Traceback|^AssertionError|^RuntimeError|^fatal:|^CONFLICT|^UNCLASSIFIED|^STALE|^New |^FAILURE:|^BUILD |blank line at EOF|^i18n literal inventory OK)' "$f" | head -n 150 || true
               fi
             done
