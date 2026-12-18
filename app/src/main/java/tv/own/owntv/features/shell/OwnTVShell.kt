@@ -905,6 +905,59 @@ fun OwnTVShell(
             focusRail()
         }
     }
+    val shortcutRes = androidx.compose.ui.platform.LocalResources.current
+    val shortcutSection = if (playerMode == PlayerMode.FULLSCREEN) zapSource else selectedSection
+    val favoriteByShortcut: () -> Unit = {
+        val full = playerMode == PlayerMode.FULLSCREEN
+        val target: Triple<String, Boolean, () -> Unit>? = when (shortcutSection) {
+            MainSection.LIVE_TV -> previewChannel?.let { ch -> Triple(ch.name, ch.id in liveFavoriteIds) { liveVm.toggleFavorite(ch) } }
+            MainSection.MOVIES -> (if (full) playingMovie else movieVm.selectedMovie.value)
+                ?.let { m -> Triple(m.name, m.id in movieFavoriteIds) { movieVm.toggleFavorite(m) } }
+            MainSection.SERIES -> (if (full) playingSeries else seriesVm.selectedSeries.value)
+                ?.let { s -> Triple(s.name, s.id in seriesFavoriteIds) { seriesVm.toggleFavorite(s) } }
+            else -> null
+        }
+        target?.let { (name, wasFavorite, toggle) ->
+            toggle()
+            val said = if (wasFavorite) R.string.content_favourite_removed_named else R.string.content_favourite_added_named
+            localSubToast.show(shortcutRes.getString(said, tv.own.owntv.core.live.ProviderTags.parse(name).name))
+        }
+    }
+    val recordOrDownloadByShortcut: () -> Unit = {
+        val full = playerMode == PlayerMode.FULLSCREEN
+        when (shortcutSection) {
+            MainSection.LIVE_TV -> previewChannel?.let { ch ->
+                if (full || liveVm.isServerDvrConfigured()) {
+                    liveVm.togglePlayerRecording(ch)
+                } else if (ch.id in liveVm.recordingChannelIds.value) {
+                    liveVm.stopRecordingOn(ch)
+                } else {
+                    liveVm.recordNow(ch)
+                }
+            }
+            MainSection.MOVIES -> (if (full) playingMovie else movieVm.selectedMovie.value)?.let { m ->
+                scope.launch {
+                    if (!resumeSettings.activeDownloadsAllowed.first()) return@launch
+                    movieVm.download(m)
+                    localSubToast.show(shortcutRes.getString(R.string.sync_status_download, m.name))
+                }
+            }
+            // In the player, the episode on screen; in the list, the show — which asks first, saying how
+            // many files that is, as its own Download all does.
+            MainSection.SERIES -> scope.launch {
+                if (!resumeSettings.activeDownloadsAllowed.first()) return@launch
+                if (full) {
+                    seriesVm.playingEpisode()?.let { ep ->
+                        seriesVm.downloadEpisode(ep)
+                        localSubToast.show(shortcutRes.getString(R.string.sync_status_download, ep.name.ifBlank { playingSeries?.name.orEmpty() }))
+                    }
+                } else {
+                    seriesVm.selectedSeries.value?.let { seriesVm.askBulkDownload(it, null) }
+                }
+            }
+            else -> Unit
+        }
+    }
     val dispatchRemoteShortcut: (RemoteShortcutAction) -> Unit = { action ->
         when (action) {
             RemoteShortcutAction.OPEN_HOME -> openShortcutSection(MainSection.HOME)
@@ -931,6 +984,8 @@ fun OwnTVShell(
             RemoteShortcutAction.PLAY_PAUSE -> if (playerMode != PlayerMode.NONE) dockedEngine.togglePlayPause()
             RemoteShortcutAction.RETURN_TO_LIVE -> if (playerMode != PlayerMode.NONE && zapSource == MainSection.LIVE_TV && timeshifted) liveVm.goToLive()
             RemoteShortcutAction.PREVIOUS_CHANNEL -> if (playerMode != PlayerMode.NONE && zapSource == MainSection.LIVE_TV) liveVm.previousChannel()
+            RemoteShortcutAction.TOGGLE_FAVORITE -> favoriteByShortcut()
+            RemoteShortcutAction.RECORD_OR_DOWNLOAD -> recordOrDownloadByShortcut()
             RemoteShortcutAction.PAGE_TOWARD_FIRST,
             RemoteShortcutAction.PAGE_TOWARD_LAST,
             RemoteShortcutAction.JUMP_TO_FIRST,
@@ -2383,12 +2438,12 @@ fun OwnTVShell(
         // Interrupted restore: the marker outlives the process, so if it's still set at launch
         // the last restore didn't complete. Acknowledging clears it.
         val restoreSettings = koinInject<tv.own.owntv.core.settings.SettingsRepository>()
-    val incompleteRestore by restoreSettings.restoreInProgress.collectAsStateWithLifecycle(initialValue = null)
+    val incompleteRestore by produceState<String?>(null) { value = restoreSettings.restoreMarkerAtLaunch() }
     var restoreNoticeDismissed by remember { mutableStateOf(false) }
     incompleteRestore?.takeIf { !restoreNoticeDismissed }?.let { description ->
         val dismissRestoreNotice: () -> Unit = {
             restoreNoticeDismissed = true
-            scope.launch { restoreSettings.clearRestoreMarker() }
+            scope.launch { restoreSettings.dismissLaunchRestoreMarker() }
         }
         IncompleteRestoreDialog(
                 description = description,
