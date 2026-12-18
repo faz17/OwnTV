@@ -1,5 +1,8 @@
 package tv.own.owntv.features.shell
 
+import tv.own.owntv.player.playLocalFiles
+import tv.own.owntv.player.playJellyfinMusic
+import tv.own.owntv.player.playJellyfinFiles
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
@@ -95,11 +98,14 @@ import tv.own.owntv.core.live.LiveKey
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 
+/** Number visibility for channel captions, including logo fallbacks shared by several pages. */
+internal val LocalShowChannelNumbers = androidx.compose.runtime.compositionLocalOf { true }
+
 /** Which layer currently holds focus (drives Back navigation). */
 private enum class ShellLayer { SIDEBAR, CONTENT }
 
 /** Player presentation: hidden, fullscreen, docked mini-player, or audio-only now-playing bar. */
-internal enum class PlayerMode { NONE, FULLSCREEN, MINI, AUDIO }
+internal enum class PlayerMode { NONE, FULLSCREEN, MINI, AUDIO, AUDIO_HUD }
 
 /**
  * The MD3 shell: a fixed navigation panel (Layer 1) plus the active destination. Settings is a
@@ -139,6 +145,7 @@ fun OwnTVShell(
     onStartupSettled: () -> Unit = {},
 ) {
     val noSourceLabel = stringResource(R.string.shell_no_source)
+    tv.own.owntv.features.downloads.DownloadDestinationDialogs()
     val subtitleLoadFailed = stringResource(R.string.content_subtitle_load_failed)
 
     val scope = rememberCoroutineScope()
@@ -164,6 +171,7 @@ fun OwnTVShell(
     val shellVm = org.koin.androidx.compose.koinViewModel<ShellViewModel>()
     var playerMode by shellVm.playerMode
     // Deep-link: the Guide's "Add EPG" button switches to Settings and opens EPG Sources → add.
+    var openSourceAdd by remember { mutableStateOf(false) }
     var openEpgAdd by remember { mutableStateOf(false) }
     // Setup's "Add a TV guide" lands on the same page once the shell is up.
     LaunchedEffect(Unit) {
@@ -182,6 +190,7 @@ fun OwnTVShell(
     val channelVersions = koinInject<tv.own.owntv.core.live.ChannelVersions>()
     // Optional Dispatcharr integration. Admin credentials remain in Android Keystore,
     // not in playlist sources, the APK or the Git repository.
+    val context = androidx.compose.ui.platform.LocalContext.current
     val dispatcharrContext = androidx.compose.ui.platform.LocalContext.current
     val dispatcharrStore = remember(dispatcharrContext) {
         tv.own.owntv.features.settings.DispatcharrConnectionStore.get(dispatcharrContext)
@@ -197,6 +206,8 @@ fun OwnTVShell(
     // Docked mini-player size (% of screen width) + position, configurable in Settings and from the
     // mini-player's own controls. Read straight from settings so both entry points stay in sync.
     val settingsRepo = koinInject<tv.own.owntv.core.settings.SettingsRepository>()
+    val remoteFiles = koinInject<tv.own.owntv.core.files.RemoteFiles>()
+    val audioBackKeepsPlaying by settingsRepo.audioBackKeepsPlaying.collectAsStateWithLifecycle(initialValue = true)
     val remoteShortcutsEnabled by settingsRepo.chNavEnabled.collectAsStateWithLifecycle(initialValue = true)
     val clockColors by settingsRepo.clockColors.collectAsStateWithLifecycle(initialValue = tv.own.owntv.core.settings.ClockColors())
     val remoteShortcutBindings by settingsRepo.remoteShortcutBindings.collectAsStateWithLifecycle(
@@ -246,6 +257,8 @@ fun OwnTVShell(
     var guideEntry by remember { mutableStateOf<(() -> Boolean)?>(null) }
     var vodEntry by remember { mutableStateOf<(() -> Boolean)?>(null) }
     var downloadsEntry by remember { mutableStateOf<(() -> Boolean)?>(null) }
+    var filesEntry by remember { mutableStateOf<(() -> Boolean)?>(null) }
+    var filesLastPlayed by remember { mutableStateOf<String?>(null) }
     var searchEntry by remember { mutableStateOf<(() -> Boolean)?>(null) }
     // Search opened from the rail leaves focus there, like every section; the remote's Search key,
     // Home's trending search and the way back from a "Go to" go straight into it.
@@ -654,7 +667,13 @@ fun OwnTVShell(
         // Before the mode flips, so the HUD's first frame already shows the channel playing, not the
         // row last highlighted behind the mini player.
         liveVm.onPlayerMode(mini = false, open = true)
-        resumeVideo(); restoreFocus = false; playerMode = PlayerMode.FULLSCREEN
+        restoreFocus = false
+        if (zapSource == MainSection.FILES && player.currentMeta.value.kind == tv.own.owntv.player.MediaKind.AUDIO) {
+            playerMode = PlayerMode.AUDIO_HUD
+        } else {
+            resumeVideo()
+            playerMode = PlayerMode.FULLSCREEN
+        }
     }
     // Every other mode change (the mini player opening, the player closing) reaches Live TV here.
     LaunchedEffect(playerMode) { liveVm.onPlayerMode(mini = playerMode == PlayerMode.MINI, open = playerMode != PlayerMode.NONE) }
@@ -760,6 +779,17 @@ fun OwnTVShell(
         restoreFocus = true
         focusRail()
         Unit
+    }
+
+    val localMedia by player.currentMeta.collectAsStateWithLifecycle()
+    LaunchedEffect(localMedia.localFile, zapSource) {
+        if (localMedia.localFile == null || zapSource != MainSection.FILES || playerMode == PlayerMode.NONE) return@LaunchedEffect
+        if (localMedia.kind == tv.own.owntv.player.MediaKind.AUDIO) {
+            player.enterAudioOnly()
+            if (playerMode != PlayerMode.AUDIO) playerMode = PlayerMode.AUDIO_HUD
+        } else if (playerMode == PlayerMode.AUDIO || playerMode == PlayerMode.AUDIO_HUD) {
+            expandPlayer()
+        }
     }
 
     // Whichever engine is on the speaker right now — what the rail item pictures and what the media
@@ -1003,6 +1033,7 @@ fun OwnTVShell(
     BackHandler {
         when {
             // Back from the live list or guide returns to its embedded preview. PiP is explicit.
+            playerMode == PlayerMode.AUDIO_HUD -> if (audioBackKeepsPlaying) toAudioMode() else exitPlayer()
             playerMode == PlayerMode.FULLSCREEN && zapSource == MainSection.LIVE_TV && !catchupActive &&
                 selectedSection != MainSection.LIVE_TV && selectedSection != MainSection.EPG -> dockPlayer()
             playerMode == PlayerMode.FULLSCREEN -> exitPlayer()
@@ -1058,6 +1089,7 @@ fun OwnTVShell(
 
     CompositionLocalProvider(
         LocalRemoteShortcuts provides remoteShortcutEnvironment,
+        LocalShowChannelNumbers provides directTuneEnabled,
         tv.own.owntv.features.shell.components.LocalClockWeather provides (weatherInfo to weatherFahrenheit),
     ) {
     Box(
@@ -1161,7 +1193,7 @@ fun OwnTVShell(
             },
     ) {
       // Browse UI — hidden while the player is fullscreen (stays visible behind the docked mini-player).
-      if (playerMode != PlayerMode.FULLSCREEN) {
+      if (playerMode != PlayerMode.FULLSCREEN && playerMode != PlayerMode.AUDIO_HUD) {
         Column(
             modifier = Modifier.fillMaxSize()
                 // One group with a restorer: leaving for the mini player and coming back lands on the
@@ -1196,6 +1228,7 @@ fun OwnTVShell(
                       MainSection.LIVE_TV, MainSection.EPG -> guideEntry
                       MainSection.MOVIES, MainSection.SERIES -> vodEntry
                       MainSection.DOWNLOADS, MainSection.RECORDINGS -> downloadsEntry
+                      MainSection.FILES -> filesEntry
                       MainSection.SPORTS -> sportsEntry
                       else -> null
                   }
@@ -1220,6 +1253,7 @@ fun OwnTVShell(
                   val vodNav by audioEngine.nav.collectAsStateWithLifecycle()
                   tv.own.owntv.player.AudioNowPlayingBar(
                       player = audioEngine,
+                      tagSource = player.takeIf { audioEngine === mpvEngine },
                       isLive = isLiveStream,
                       canPrev = if (isLiveStream) zapFn != null else vodNav.hasPrev,
                       canNext = if (isLiveStream) zapFn != null else vodNav.hasNext,
@@ -1337,6 +1371,8 @@ fun OwnTVShell(
                             // Settings is reached through More now, so Back out of its root goes
                             // back there rather than to the rail — one level out, not two.
                             onBack = { restoreFocus = true; onSelectSection(MainSection.MORE) },
+                            openSourceAdd = openSourceAdd,
+                            onSourceAddConsumed = { openSourceAdd = false },
                             openEpgAdd = openEpgAdd,
                             onEpgAddConsumed = { openEpgAdd = false },
                             start = settingsStart,
@@ -1531,6 +1567,54 @@ fun OwnTVShell(
                             modifier = Modifier.fillMaxSize(),
                         )
 
+                        selectedSection == MainSection.FILES -> tv.own.owntv.features.files.FilesScreen(
+                            contentStart = if (navStyle == tv.own.owntv.core.settings.SettingsRepository.NavStyle.DOCKED) 64.mpx else 150.mpx,
+                            active = playerMode != PlayerMode.FULLSCREEN,
+                            restoreFocus = restoreFocus,
+                            lastPlayedPath = filesLastPlayed,
+                            onRestored = { restoreFocus = false },
+                            onChildFocused = { focusedLayer = ShellLayer.CONTENT },
+                            onEntryHook = { filesEntry = it },
+                            player = player,
+                            onMusicPlay = { source, tracks, selected, position ->
+                                openFullscreen(MainSection.FILES)
+                                liveVm.stopPreview()
+                                player.playJellyfinMusic(source, tracks, selected, position)
+                                playerMode = PlayerMode.AUDIO_HUD
+                            },
+                            onPlayJellyfin = { source, entries, file, position ->
+                                openFullscreen(MainSection.FILES)
+                                liveVm.stopPreview()
+                                player.playJellyfinFiles(source.id, entries, file, position)
+                                if (file.kind == tv.own.owntv.core.files.LocalFileKind.AUDIO) playerMode = PlayerMode.AUDIO_HUD
+                            },
+                            onPlayWebdav = { server, listing, entries, file, position, profile ->
+                                scope.launch {
+                                    val headers = remoteFiles.webdavHeaders(server)
+                                    openFullscreen(MainSection.FILES)
+                                    liveVm.stopPreview()
+                                    player.playLocalFiles(context, listing, entries, file, position, profile, headers) { subtitle ->
+                                        remoteFiles.webdavSidecar(server, subtitle, java.io.File(context.cacheDir, "webdav_subtitles"))
+                                    }
+                                    if (file.kind == tv.own.owntv.core.files.LocalFileKind.AUDIO) {
+                                        player.enterAudioOnly()
+                                        playerMode = PlayerMode.AUDIO_HUD
+                                    }
+                                }
+                            },
+                            onAddPlaylist = { openSourceAdd = true; onSelectSection(MainSection.SETTINGS) },
+                            onPlay = { listing, entries, file, position, profile ->
+                                filesLastPlayed = file.location
+                                openFullscreen(MainSection.FILES)
+                                liveVm.stopPreview()
+                                player.playLocalFiles(context, listing, entries, file, position, profile)
+                                if (file.kind == tv.own.owntv.core.files.LocalFileKind.AUDIO) {
+                                    player.enterAudioOnly()
+                                    playerMode = PlayerMode.AUDIO_HUD
+                                }
+                            },
+                        )
+
                         selectedSection == MainSection.SPORTS -> tv.own.owntv.features.sports.SportsScreen(
                             onPlayChannel = { ch, zap -> scope.launch { if (liveVm.ensurePlayingByIdAsync(ch.id, zap)) openFullscreen(MainSection.LIVE_TV) } },
                             onAddPlaylist = { onSelectSection(MainSection.SETTINGS) },
@@ -1620,6 +1704,7 @@ fun OwnTVShell(
                     MainSection.EPG, MainSection.LIVE_TV -> guideEntry
                     MainSection.MOVIES, MainSection.SERIES -> vodEntry
                     MainSection.DOWNLOADS, MainSection.RECORDINGS -> downloadsEntry
+                      MainSection.FILES -> filesEntry
                     MainSection.SEARCH -> searchEntry
                     MainSection.MORE -> moreEntry
                     MainSection.SPORTS -> sportsEntry
@@ -1724,6 +1809,9 @@ fun OwnTVShell(
           }
       }
 
+      if (playerMode == PlayerMode.AUDIO_HUD) {
+          tv.own.owntv.player.AudioPlayerHud(player = player, onMinimize = toAudioMode, onClose = exitPlayer)
+      }
       if (multiview == null && (playerMode == PlayerMode.FULLSCREEN || playerMode == PlayerMode.MINI)) {
         val isFull = playerMode == PlayerMode.FULLSCREEN
         Box(
@@ -2024,6 +2112,7 @@ fun OwnTVShell(
                     tv.own.owntv.features.epg.ProgrammeDayPage(
                         vm = epgVm,
                         channel = ch,
+                        showNumber = directTuneEnabled,
                         focusStartMs = archiveFocusMs,
                         startDay = -1,
                         onWatch = { if (timeshifted || catchupActive) liveVm.goToLive() },
@@ -2228,6 +2317,7 @@ fun OwnTVShell(
 
     // The Settings PIN before a long-press change, when the Settings lock asks for it.
     tv.own.owntv.features.settings.lock.MenuChangeGateHost()
+    tv.own.owntv.features.settings.TheIntroDbCheckHost()
     if (showExit) {
         ExitDialog(onConfirm = onExitApp, onDismiss = { showExit = false })
     }

@@ -42,6 +42,14 @@ class ProfilesViewModel(
         viewModelScope.launch { settings.setDownloadsAllowed(profileId, allowed) }
     }
 
+    /** Whether [profileId] keeps a watch history for [type]'s section (Settings › Watching & recording › Save watch history). */
+    fun historyEnabled(profileId: Long, type: tv.own.owntv.core.model.MediaType): kotlinx.coroutines.flow.Flow<Boolean> =
+        settings.historyEnabled(profileId, type)
+
+    fun setHistoryEnabled(profileId: Long, type: tv.own.owntv.core.model.MediaType, enabled: Boolean) {
+        viewModelScope.launch { manager.setHistoryEnabled(profileId, type, enabled) }
+    }
+
     // Eagerly on purpose: MainActivity's splash gate blocks the first frame on this list, so the
     // query has to start when the ViewModel is built, not on first collection inside composition.
     // Measured: WhileSubscribed here cost ~1.3s of cold start.

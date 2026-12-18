@@ -360,6 +360,7 @@ private val MainSection.stageIcon: OwnTVIcon
         MainSection.MOVIES -> OwnTVIcon.MOVIES
         MainSection.SERIES -> OwnTVIcon.SERIES
         MainSection.DOWNLOADS -> OwnTVIcon.DOWNLOADS
+        MainSection.FILES -> OwnTVIcon.FOLDER
         MainSection.RECORDINGS -> OwnTVIcon.REC
         MainSection.MORE, MainSection.SETTINGS -> OwnTVIcon.TILES
     }
