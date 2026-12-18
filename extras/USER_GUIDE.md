@@ -260,9 +260,11 @@ removes its file on the server.
 playback. It starts off. A provider with an expired or untrusted certificate may stop playing
 in mpv when this is enabled.
 
-If a download server goes offline, OwnTV asks whether to continue the affected download on the
-TV. **Stop** leaves it as **Failed · Connection lost** with **Retry**. Either choice leaves your
-saved location unchanged.
+If a download server goes offline, OwnTV asks what to do with the affected download: **Continue
+locally** on the TV, **Choose another folder…**, or **Stop**, which leaves it as **Failed · Connection
+lost** with **Retry**. Continuing locally or stopping leaves your saved location unchanged.
+
+A failed or missed recording offers **Retry** only while its time slot is still open.
 
 For an encrypted backup, set a password and select **Sources** to include Jellyfin sign-in
 and your saved SMB and WebDAV accounts, passwords and destination. **Settings** also includes
@@ -1236,7 +1238,8 @@ all settings** lists every setting whose name contains what you type, with its p
 | **Reset saved zoom** · **Reset saved volume** | Picture · Sound & subtitles | Each count and reset applies only to your current profile. Resetting one keeps the other |
 | **Reset saved audio sync** | Sound & subtitles | Clears saved corrections for all profiles. The Audio menu shows when tunneling prevents a saved delay from taking effect |
 | **Prefer SDR** | Picture | Both ExoPlayer and mpv prefer SDR when the stream offers both SDR and HDR. Off by default |
-| **Auto frame rate for films and series** · **for Live TV** | Picture | Match the TV's refresh rate to the content, separately for films and episodes and for live channels. Off by default; an earlier single setting carries into both |
+| **Auto frame rate for films and series** · **for Live TV** | Picture | Match the TV's refresh rate to the content, separately for films and episodes and for live channels. 25 and 30 fps pick 50 and 60 Hz when the TV offers both. Off by default; an earlier single setting carries into both |
+| **Free frame timing** | Picture | For a picture that stutters on ExoPlayer but is smooth on mpv: some TVs show video at 50 Hz while reporting 60 Hz, and ExoPlayer then shows frames for uneven times. On = each frame at its own time. Off by default; applies from the next channel or film |
 | **Pause during the display switch** · **Match resolution** | Picture | Films only: hold the film while the TV re-syncs (off–5 s); also switch to the film's resolution, never above the TV's own |
 | **Seek step / Live rewind step** | Watching & recording | How far the skip buttons jump |
 | **Channel numbers** | Live TV | Turn off to hide numbers in lists, the Guide, previews, menus, Search, Sports, player cards, Home and the startup picker |
