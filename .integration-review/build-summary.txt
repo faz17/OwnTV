@@ -1,0 +1,18 @@
+Run 50298073948
+=== tv-merge.log ===
+CONFLICT (content): Merge conflict in CHANGELOG.md
+CONFLICT (modify/delete): app/src/main/java/tv/own/owntv/features/downloads/DownloadDestinationDialogs.kt deleted in HEAD and modified in fcbea647788d5ecb46c97b0c90c0edda70be66b7.  Version fcbea647788d5ecb46c97b0c90c0edda70be66b7 of app/src/main/java/tv/own/owntv/features/downloads/DownloadDestinationDialogs.kt left in tree.
+CONFLICT (content): Merge conflict in app/src/main/java/tv/own/owntv/features/downloads/DownloadsScreen.kt
+CONFLICT (modify/delete): app/src/main/java/tv/own/owntv/features/files/FilePlacesPanel.kt deleted in HEAD and modified in fcbea647788d5ecb46c97b0c90c0edda70be66b7.  Version fcbea647788d5ecb46c97b0c90c0edda70be66b7 of app/src/main/java/tv/own/owntv/features/files/FilePlacesPanel.kt left in tree.
+CONFLICT (modify/delete): app/src/main/java/tv/own/owntv/features/files/JellyfinMusicScreen.kt deleted in HEAD and modified in fcbea647788d5ecb46c97b0c90c0edda70be66b7.  Version fcbea647788d5ecb46c97b0c90c0edda70be66b7 of app/src/main/java/tv/own/owntv/features/files/JellyfinMusicScreen.kt left in tree.
+CONFLICT (content): Merge conflict in app/src/main/java/tv/own/owntv/features/more/MorePages.kt
+CONFLICT (content): Merge conflict in app/src/main/java/tv/own/owntv/features/movies/MovieViewModel.kt
+CONFLICT (content): Merge conflict in app/src/main/java/tv/own/owntv/features/settings/ManageSourcesScreen.kt
+CONFLICT (content): Merge conflict in app/src/main/java/tv/own/owntv/features/setup/AddSourceScreen.kt
+CONFLICT (modify/delete): app/src/main/java/tv/own/owntv/features/setup/JellyfinSourceFields.kt deleted in HEAD and modified in fcbea647788d5ecb46c97b0c90c0edda70be66b7.  Version fcbea647788d5ecb46c97b0c90c0edda70be66b7 of app/src/main/java/tv/own/owntv/features/setup/JellyfinSourceFields.kt left in tree.
+CONFLICT (content): Merge conflict in app/src/main/java/tv/own/owntv/features/shell/components/SettingsScreen.kt
+CONFLICT (content): Merge conflict in app/src/main/java/tv/own/owntv/player/AudioNowPlayingBar.kt
+CONFLICT (content): Merge conflict in extras/OwnTV_Master_Product_Brief.md
+CONFLICT (content): Merge conflict in extras/USER_GUIDE.md
+CONFLICT (content): Merge conflict in tools/i18n/safe_literals.txt
+error: failed to push some refs to 'https://github.com/faz17/OwnTV'
