@@ -1,0 +1,150 @@
+Run 50308510388
+=== tv-i18n.log ===
+i18n literal inventory failed:
+
+Hardcoded text found. Every literal must be reachable by translators or declared technical.
+
+  app/src/main/java/tv/own/owntv/features/shell/components/SettingsScreen.kt:206  (and 19 more occurrence(s) in this file)
+      ''
+
+  How to fix each one:
+
+  * A user can read it -> add it to core/src/main/res/values/strings_*.xml, then reference it:
+        stringResource(R.string.your_key)          // Compose
+        context.getString(R.string.your_key)       // everywhere else
+    Add the English string only. Translations arrive from Weblate after the merge, and a
+    missing translation never fails a build.
+
+  * No user can read it (log line, SQL, JSON key, regex, preference key) -> declare it:
+        python tools/i18n/check_hardcoded_strings.py classify-safe \
+            --path <file> --text '<exact text>' --category <sql|log|json|regex|...>
+    Categories and their meanings are listed at the top of tools/i18n/safe_literals.txt.
+
+=== tv-build.log ===
+Fetching distribution.
+Downloading https://services.gradle.org/distributions/gradle-9.8.2-bin.zip
+..............10%..............20%...............30%..............40%...............50%..............60%...............70%..............80%...............90%..............100%
+
+Welcome to Gradle 9.8.2!
+
+Here are the highlights of this release:
+ - Java 27 support
+ - Maven mirror settings reuse
+ - Linked problem locations in build output
+
+For more details see https://docs.gradle.org/9.8.2/release-notes.html
+
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.8.2/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+Calculating task graph as no cached configuration is available for tasks: :app:assembleStandardDebug :app:testStandardDebugUnitTest
+> Task :app:generateStandardDebugAssets UP-TO-DATE
+> Task :OwnTV_Core:player-core:preBuild UP-TO-DATE
+> Task :OwnTV_Core:player-core:preDebugBuild UP-TO-DATE
+> Task :OwnTV_Core:player-core:processDebugNavigationResources
+> Task :OwnTV_Core:player-core:generateDebugResources
+> Task :OwnTV_Core:player-core:javaPreCompileDebug
+> Task :OwnTV_Core:core:generateDebugAssets UP-TO-DATE
+> Task :OwnTV_Core:player-core:generateDebugAssets UP-TO-DATE
+> Task :OwnTV_Core:player-core:mergeDebugAssets
+> Task :OwnTV_Core:player-core:writeDebugAarMetadata
+> Task :OwnTV_Core:player-core:extractDeepLinksDebug
+> Task :OwnTV_Core:player-core:packageDebugResources
+> Task :OwnTV_Core:player-core:processDebugManifest
+> Task :OwnTV_Core:core:verifyI18nLiterals
+> Task :OwnTV_Core:core:preBuild
+> Task :OwnTV_Core:core:preDebugBuild
+> Task :OwnTV_Core:core:processDebugNavigationResources
+> Task :OwnTV_Core:core:generateDebugResources
+
+> Task :app:verifyI18nLiterals FAILED
+i18n literal inventory failed:
+
+Hardcoded text found. Every literal must be reachable by translators or declared technical.
+
+  app/src/main/java/tv/own/owntv/features/shell/components/SettingsScreen.kt:206  (and 19 more occurrence(s) in this file)
+      ''
+
+  How to fix each one:
+
+  * A user can read it -> add it to core/src/main/res/values/strings_*.xml, then reference it:
+        stringResource(R.string.your_key)          // Compose
+        context.getString(R.string.your_key)       // everywhere else
+    Add the English string only. Translations arrive from Weblate after the merge, and a
+    missing translation never fails a build.
+
+  * No user can read it (log line, SQL, JSON key, regex, preference key) -> declare it:
+        python tools/i18n/check_hardcoded_strings.py classify-safe \
+            --path <file> --text '<exact text>' --category <sql|log|json|regex|...>
+    Categories and their meanings are listed at the top of tools/i18n/safe_literals.txt.
+
+
+
+> Task :OwnTV_Core:core:generateDebugBuildConfig
+> Task :OwnTV_Core:player-core:mapDebugSourceSetPaths
+> Task :OwnTV_Core:core:mergeDebugAssets
+> Task :OwnTV_Core:core:writeDebugAarMetadata
+> Task :OwnTV_Core:core:processDebugManifest
+> Task :OwnTV_Core:core:extractDeepLinksDebug FROM-CACHE
+> Task :OwnTV_Core:core:mapDebugSourceSetPaths
+> Task :OwnTV_Core:player-core:parseDebugLocalResources
+> Task :OwnTV_Core:player-core:compileDebugLibraryResources
+> Task :OwnTV_Core:player-core:mergeDebugJniLibFolders
+> Task :OwnTV_Core:player-core:mergeDebugNativeLibs NO-SOURCE
+> Task :OwnTV_Core:player-core:generateDebugRFile
+> Task :OwnTV_Core:player-core:copyDebugJniLibsProjectOnly
+> Task :OwnTV_Core:core:mergeDebugJniLibFolders
+> Task :OwnTV_Core:core:mergeDebugNativeLibs NO-SOURCE
+> Task :OwnTV_Core:core:copyDebugJniLibsProjectOnly
+> Task :OwnTV_Core:core:javaPreCompileDebug
+> Task :OwnTV_Core:core:packageDebugResources
+> Task :OwnTV_Core:core:parseDebugLocalResources
+> Task :OwnTV_Core:core:compileDebugLibraryResources
+> Task :OwnTV_Core:core:generateDebugRFile
+> Task :OwnTV_Core:core:kspDebugKotlin
+> Task :OwnTV_Core:core:compileDebugKotlin
+w: file:///home/runner/work/OwnTV/OwnTV/OwnTV_Core/core/src/main/java/tv/own/owntv/core/dispatcharr/DispatcharrApi.kt:235:13 Expression is unused.
+w: file:///home/runner/work/OwnTV/OwnTV/OwnTV_Core/core/src/main/java/tv/own/owntv/core/dispatcharr/DispatcharrApi.kt:420:9 Expression is unused.
+w: file:///home/runner/work/OwnTV/OwnTV/OwnTV_Core/core/src/main/java/tv/own/owntv/core/dispatcharr/DispatcharrApi.kt:431:9 Expression is unused.
+w: file:///home/runner/work/OwnTV/OwnTV/OwnTV_Core/core/src/main/java/tv/own/owntv/core/dispatcharr/DispatcharrApi.kt:466:45 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///home/runner/work/OwnTV/OwnTV/OwnTV_Core/core/src/main/java/tv/own/owntv/core/jellyfin/JellyfinProgress.kt:187:35 Condition is always 'true'.
+w: file:///home/runner/work/OwnTV/OwnTV/OwnTV_Core/core/src/main/java/tv/own/owntv/core/sports/EspnParser.kt:83:37 Unnecessary safe call on a non-null receiver of type 'JSONObject'.
+w: file:///home/runner/work/OwnTV/OwnTV/OwnTV_Core/core/src/main/java/tv/own/owntv/core/sync/work/LocalAutoSyncStarter.kt:98:21 'val allNetworks: Array<(out) Network!>' is deprecated. Deprecated in Java.
+
+> Task :OwnTV_Core:core:processDebugJavaRes
+> Task :OwnTV_Core:core:compileDebugJavaWithJavac
+> Task :OwnTV_Core:core:bundleLibRuntimeToJarDebug
+> Task :OwnTV_Core:core:bundleLibCompileToJarDebug
+> Task :OwnTV_Core:core:bundleLibRuntimeToDirDebug
+> Task :OwnTV_Core:player-core:compileDebugKotlin
+> Task :OwnTV_Core:player-core:processDebugJavaRes
+> Task :OwnTV_Core:player-core:compileDebugJavaWithJavac
+> Task :OwnTV_Core:player-core:bundleLibCompileToJarDebug
+> Task :OwnTV_Core:player-core:bundleLibRuntimeToJarDebug
+> Task :OwnTV_Core:player-core:bundleLibRuntimeToDirDebug
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/build-1797601756624.json
+
+[Incubating] Problems report is available at: file:///home/runner/work/OwnTV/OwnTV/OwnTV/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:verifyI18nLiterals' (registered in build file 'app/build.gradle.kts').
+> Hardcoded text check failed — see the report above.
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+> Get more help at https://help.gradle.org.
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.8.2/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD FAILED in 3m 34s
+44 actionable tasks: 43 executed, 1 from cache
+Configuration cache entry stored.
+FAILURE: Build failed with an exception.
+BUILD FAILED in 3m 34s
