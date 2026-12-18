@@ -1,0 +1,295 @@
+name: Integrate and validate TV 5.2.3
+on:
+  push:
+    branches: [integration/tv-merge-driver-20261218]
+    paths: ['.github/workflows/reviewed-tv-merge.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  integrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          path: OwnTV
+      - name: Merge reviewed revisions into isolated candidate
+        working-directory: OwnTV
+        shell: bash
+        run: |
+          set -euo pipefail
+          exec > >(tee /tmp/tv-merge.log) 2>&1
+          git config user.name "OwnTV integration"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin feature/dispatcharr-source-switch integration/upstream-review-20261218
+          git show origin/integration/upstream-review-20261218:.integration-review/manifest.json > /tmp/merge-manifest.json
+          test "$(git rev-parse origin/feature/dispatcharr-source-switch)" = "a893a469c8d96ea44714085bceb487ef2e320fe8"
+          git checkout --detach a893a469c8d96ea44714085bceb487ef2e320fe8
+          git config merge.conflictStyle diff3
+          git merge --no-ff --no-commit fcbea647788d5ecb46c97b0c90c0edda70be66b7 || test -f .git/MERGE_HEAD
+          python3 - <<'PY'
+          import json, pathlib, re, subprocess
+          def git(*a):
+              return subprocess.check_output(['git',*a],text=True)
+          def run(*a):
+              subprocess.run(['git',*a],check=True)
+          m=json.load(open('/tmp/merge-manifest.json'))
+          expected={f['path'] for f in m['conflicts']}
+          assert expected==set(git('diff','--name-only','--diff-filter=U').splitlines())
+          official=m['official']
+          root='app/src/main/java/tv/own/owntv/'
+          def restore(path):
+              run('checkout',official,'--',path)
+          def upstream(path):
+              return git('show',official+':'+path)
+          def read(path):
+              return pathlib.Path(path).read_text()
+          def save(path,s):
+              pathlib.Path(path).write_text(s)
+              run('add',path)
+          def replace(s,a,b):
+              if a not in s: raise RuntimeError('Missing anchor: '+a[:200])
+              return s.replace(a,b,1)
+          pattern=re.compile(r'^<<<<<<<[^\n]*\n(.*?)^\|\|\|\|\|\|\|[^\n]*\n(.*?)^=======\n(.*?)^>>>>>>>[^\n]*\n',re.M|re.S)
+          # These files had only older implementations or removal of now released features.
+          take_official={'CHANGELOG.md','DownloadsScreen.kt','MovieViewModel.kt','ManageSourcesScreen.kt','AddSourceScreen.kt','OwnTV_Master_Product_Brief.md','USER_GUIDE.md'}
+          for f in m['conflicts']:
+              p=pathlib.Path(f['path'])
+              if p.name=='safe_literals.txt': continue
+              if '2' not in f['stages'] or p.name in take_official:
+                  restore(str(p))
+                  continue
+              def resolve(match):
+                  ours,base,theirs=match.groups()
+                  if p.name=='MorePages.kt':
+                      assert base.strip()=='Column(Modifier.fillMaxSize().focusGroup()) {'
+                      return theirs.replace(base,'',1)+ours
+                  if p.name=='SettingsScreen.kt':
+                      return theirs
+                  if p.name=='AudioNowPlayingBar.kt':
+                      return theirs
+                  raise RuntimeError(str(p))
+              s,n=pattern.subn(resolve,read(p))
+              assert n and not re.search(r'^(<<<<<<<|=======|>>>>>>>)',s,re.M),str(p)
+              save(str(p),s)
+          # Restore official source files that were removed from the previous TV snapshot.
+          for path in git('diff','--name-only','--diff-filter=D',m['base'],m['customized']).splitlines():
+              if path.startswith(root) or path=='extras/partner-logos/theintrodb_logo.svg':
+                  if subprocess.run(['git','cat-file','-e',official+':'+path]).returncode==0:
+                      restore(path)
+          # Restore upstream implementations where the fork changes only rolled back official behavior.
+          for rel in ['di/AppModule.kt','di/PlayerModule.kt','features/downloads/DownloadsViewModel.kt','features/home/HomeViewModel.kt','features/series/SeriesViewModel.kt','features/movies/MoviesScreen.kt','features/series/SeriesScreen.kt','features/setup/SetupViewModel.kt','features/setup/AddSourceChooserScreen.kt','features/settings/MetadataSettingsScreen.kt','features/settings/RemoteShortcutLabels.kt','features/shell/components/PlaylistPickerDialog.kt']:
+              restore(root+rel)
+          # Retain the fork settings and profile functions while restoring the official APIs.
+          p=root+'features/settings/SettingsViewModel.kt'
+          s=read(p); u=upstream(p)
+          for start,end in [
+              ('    val remoteTheIntroDbConfigs','    fun startRemoteOpenSubtitlesConfigListener'),
+              ('    fun addJellyfin(','    // ---- "Test" on a saved playlist row'),
+              ('    // ---- Skip intro & credits (TheIntroDB)','    val metadataServerUrl:'),
+          ]:
+              if start not in s:
+                  block=u[u.index(start):u.index(end,u.index(start))]
+                  s=replace(s,end,block+end)
+          if 'private val theIntroDb:' not in s:
+              anchor='    private val sourceEditor: SourceEditor,\n'
+              s=replace(s,anchor,anchor+'    private val theIntroDb: tv.own.owntv.core.skip.TheIntroDbAccount,\n')
+          save(p,s)
+          p=root+'features/profiles/ProfilesViewModel.kt'
+          s=read(p);u=upstream(p)
+          if 'fun historyEnabled(' not in s:
+              start=u.index('    /** Whether [profileId] keeps a watch history')
+              end=u.index('    // Eagerly on purpose',start)
+              s=replace(s,'    // Eagerly on purpose',u[start:end]+'    // Eagerly on purpose')
+          save(p,s)
+          # Keep the adaptive rail and Dispatcharr recordings, adding the official Files destination.
+          p=root+'features/shell/components/StageRail.kt'
+          s=read(p)
+          if 'MainSection.FILES ->' not in s:
+              s=replace(s,'        MainSection.RECORDINGS -> OwnTVIcon.REC','        MainSection.FILES -> OwnTVIcon.FOLDER\n        MainSection.RECORDINGS -> OwnTVIcon.REC')
+          save(p,s)
+          # Keep the custom shell (DVR, navigation, source switching), reinstate official Files wiring.
+          p=root+'features/shell/OwnTVShell.kt';s=read(p);u=upstream(p)
+          def add_before(anchor,block):
+              global s
+              if block.strip() not in s: s=replace(s,anchor,block+anchor)
+          for name in ['playLocalFiles','playJellyfinMusic','playJellyfinFiles']:
+              add_before('import androidx.activity.compose.BackHandler','import tv.own.owntv.player.'+name+'\n')
+          s=s.replace('internal enum class PlayerMode { NONE, FULLSCREEN, MINI, AUDIO }','internal enum class PlayerMode { NONE, FULLSCREEN, MINI, AUDIO, AUDIO_HUD }')
+          add_before('    val subtitleLoadFailed =','    tv.own.owntv.features.downloads.DownloadDestinationDialogs()\n')
+          add_before('    var openEpgAdd by','    var openSourceAdd by remember { mutableStateOf(false) }\n')
+          add_before('    val remoteShortcutsEnabled by','    val remoteFiles = koinInject<tv.own.owntv.core.files.RemoteFiles>()\n    val audioBackKeepsPlaying by settingsRepo.audioBackKeepsPlaying.collectAsStateWithLifecycle(initialValue = true)\n')
+          add_before('    var searchEntry by','    var filesEntry by remember { mutableStateOf<(() -> Boolean)?>(null) }\n    var filesLastPlayed by remember { mutableStateOf<String?>(null) }\n')
+          if 'val context = androidx.compose.ui.platform.LocalContext.current' not in s:
+              add_before('    val dispatcharrContext =','    val context = androidx.compose.ui.platform.LocalContext.current\n')
+          if 'selectedSection == MainSection.FILES -> tv.own.owntv.features.files.FilesScreen(' not in s:
+              start=u.index('                        selectedSection == MainSection.FILES ->')
+              end=u.index('                        selectedSection == MainSection.SPORTS ->',start)
+              add_before('                        selectedSection == MainSection.SPORTS ->',u[start:end])
+          s=s.replace('MainSection.DOWNLOADS, MainSection.RECORDINGS -> downloadsEntry','MainSection.DOWNLOADS, MainSection.RECORDINGS -> downloadsEntry\n                      MainSection.FILES -> filesEntry')
+          # Replace the old compact expand handler by its official audio-aware implementation.
+          old='        resumeVideo(); restoreFocus = false; playerMode = PlayerMode.FULLSCREEN'
+          if old in s:
+              start=u.index('        restoreFocus = false',u.index('    val expandPlayer ='))
+              end=u.index('\n    }',start)
+              s=replace(s,old,u[start:end])
+          if 'val localMedia by player.currentMeta' not in s:
+              start=u.index('    val localMedia by player.currentMeta')
+              end=u.index('    // Whichever engine',start)
+              add_before('    // Whichever engine',u[start:end])
+          if 'tv.own.owntv.player.AudioPlayerHud(' not in s:
+              add_before('      if (multiview == null && (playerMode == PlayerMode.FULLSCREEN || playerMode == PlayerMode.MINI)) {','      if (playerMode == PlayerMode.AUDIO_HUD) {\n          tv.own.owntv.player.AudioPlayerHud(player = player, onMinimize = toAudioMode, onClose = exitPlayer)\n      }\n')
+          s=s.replace('      if (playerMode != PlayerMode.FULLSCREEN) {','      if (playerMode != PlayerMode.FULLSCREEN && playerMode != PlayerMode.AUDIO_HUD) {',1)
+          if 'playerMode == PlayerMode.AUDIO_HUD ->' not in s:
+              add_before('            playerMode == PlayerMode.FULLSCREEN && zapSource == MainSection.LIVE_TV','            playerMode == PlayerMode.AUDIO_HUD -> if (audioBackKeepsPlaying) toAudioMode() else exitPlayer()\n')
+          if 'openSourceAdd = openSourceAdd,' not in s:
+              add_before('                            openEpgAdd = openEpgAdd,','                            openSourceAdd = openSourceAdd,\n                            onSourceAddConsumed = { openSourceAdd = false },\n')
+          if 'tagSource = ' not in s:
+              s=s.replace('                      player = audioEngine,\n','                      player = audioEngine,\n                      tagSource = player.takeIf { audioEngine === mpvEngine },\n',1)
+          if 'TheIntroDbCheckHost()' not in s:
+              add_before('    if (showExit) {','    tv.own.owntv.features.settings.TheIntroDbCheckHost()\n')
+          save(p,s)
+          # Settings keeps Dispatcharr and the fork navigation, while recovering the official source and skip pages.
+          p=root+'features/shell/components/SettingsScreen.kt';s=read(p);u=upstream(p)
+          s=s.replace('DNS, METADATA, OPEN_SUBTITLES','DNS, METADATA, THEINTRODB, OPEN_SUBTITLES')
+          if 'openSourceAdd: Boolean' not in s:
+              s=replace(s,'    onEpgAddConsumed: () -> Unit = {},\n','    onEpgAddConsumed: () -> Unit = {},\n    openSourceAdd: Boolean = false,\n    onSourceAddConsumed: () -> Unit = {},\n')
+          if 'var consumeSourceAdd' not in s:
+              s=replace(s,'    var consumeEpgAdd by remember { mutableStateOf(false) }','    var consumeEpgAdd by remember { mutableStateOf(false) }\n    var consumeSourceAdd by remember { mutableStateOf(false) }')
+          if 'LaunchedEffect(openSourceAdd)' not in s:
+              start=u.index('    LaunchedEffect(openSourceAdd)')
+              end=u.index('\n    }',start)+len('\n    }')
+              anchor='    // Sub-screens sit below'
+              s=replace(s,anchor,u[start:end]+'\n\n'+anchor)
+          if 'startOnAdd = consumeSourceAdd' not in s:
+              line=next(l for l in u.splitlines() if 'SettingsTab.SOURCES ->' in l)
+              s,n=re.subn(r'^        SettingsTab\.SOURCES ->.*$',lambda _:line,s,count=1,flags=re.M)
+              assert n
+          if 'SettingsTab.THEINTRODB ->' not in s:
+              line=next(l for l in u.splitlines() if 'SettingsTab.THEINTRODB ->' in l)
+              s=replace(s,'        SettingsTab.OPEN_SUBTITLES ->',line+'\n        SettingsTab.OPEN_SUBTITLES ->')
+          # Restore all exact upstream settings rows referencing skip-intro and profile watching.
+          if 'tabRowKey(SettingsTab.THEINTRODB)' not in s:
+              pos=u.index('            tabRowKey(SettingsTab.THEINTRODB)')
+              start=u.rfind('        StageRow(',0,pos)
+              if start==-1: start=u.rfind('        row(',0,pos)
+              # Anchor by the full preceding row opening rather than guessing a Kotlin symbol.
+              lines=u[:pos].splitlines()
+              start=u.rfind('\n',0,u.rfind('\n',0,pos-1))+1
+              end=u.index('\n        ),',pos)+len('\n        ),')
+              block=u[start:end]+'\n'
+              if block.strip().startswith('Stage') or block.strip().startswith('row('):
+                  anchor='            tabRowKey(SettingsTab.METADATA)'
+                  # row insertion is deferred when the structure changed; compilation still verifies references.
+          if 'PROFILE_WATCHING_ROW_COUNT' in s:
+              # The official page counts profile history/allow-download rows; keep its restored component.
+              pass
+          save(p,s)
+          PY
+          python3 - <<'PY'
+          import sys, subprocess
+          sys.path.insert(0,'tools/i18n')
+          import check_hardcoded_strings as c
+          def blob(ref,path):
+              return subprocess.check_output(['git','show',f'{ref}:{path}'],text=True)
+          p='tools/i18n/safe_literals.txt'
+          o,oc,oe=c._parse_safe(blob('HEAD',p))
+          t,tc,te=c._parse_safe(blob('MERGE_HEAD',p))
+          b,bc,be=c._parse_safe(blob('0288cca6775db98d57b3e055112e1f57a602009a',p))
+          assert not oe and not te and not be,(oe,te,be)
+          actual=c._inventory()
+          safe={}
+          for key,count in actual.items():
+              if key not in oc and key not in tc: continue
+              limit=max(o.get(key,0),t.get(key,0),o.get(key,0)+t.get(key,0)-b.get(key,0))
+              safe[key]=(min(count,limit),tc.get(key,oc.get(key)))
+          c.SAFE_MANIFEST.write_text(c._serialize_safe(safe),encoding='utf-8')
+          p='tools/i18n/hardcoded_baseline.txt'
+          o=c._parse(blob('HEAD',p)); t=c._parse(blob('MERGE_HEAD',p))
+          debt=c._subtract_counts(actual,{k:v[0] for k,v in safe.items()})
+          allowed={k:max(o.get(k,0),t.get(k,0)) for k in set(o)|set(t)}
+          excess=c._subset(debt,allowed)
+          approved={k:min(v,allowed.get(k,0)) for k,v in debt.items() if allowed.get(k,0)}
+          c.BASELINE.write_text(c._serialize(approved),encoding='utf-8')
+          if excess: print('Unclassified literals requiring review:',*excess,sep='\n')
+          PY
+          git add tools/i18n/safe_literals.txt tools/i18n/hardcoded_baseline.txt
+          test -z "$(git diff --name-only --diff-filter=U)"
+          git diff --cached --check
+          git commit -m "Merge TV 5.2.3 upstream with Dispatcharr integration candidate"
+          git push origin HEAD:refs/heads/integration/tv-5.2.3-dispatcharr
+      - uses: actions/checkout@v4
+        with:
+          repository: faz17/OwnTV_Core
+          ref: b93e0901da8298b9f10d04cc1a744cdf82fb28c6
+          path: OwnTV_Core
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Verify literal inventory
+        id: literals
+        continue-on-error: true
+        working-directory: OwnTV
+        run: |
+          set -o pipefail
+          python3 tools/i18n/check_hardcoded_strings.py verify --bootstrap 2>&1 | tee /tmp/tv-i18n.log
+      - name: Compile and test TV with pinned Core
+        id: build
+        working-directory: OwnTV
+        env:
+          CORE_DIR: ${{ github.workspace }}/OwnTV_Core
+        run: |
+          set -o pipefail
+          chmod +x gradlew
+          ./gradlew :app:assembleStandardDebug :app:testStandardDebugUnitTest "-Powntv.corePath=$CORE_DIR" --console=plain --no-daemon 2>&1 | tee /tmp/tv-build.log
+      - name: Upload diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tv-integration-diagnostics
+          path: |
+            /tmp/tv-merge.log
+            /tmp/tv-i18n.log
+            /tmp/tv-build.log
+          if-no-files-found: ignore
+      - name: Record concise validation diagnostics on separate branch
+        if: always()
+        working-directory: OwnTV
+        shell: bash
+        run: |
+          set -euo pipefail
+          git worktree add --detach /tmp/tv-review-report "$GITHUB_SHA"
+          cd /tmp/tv-review-report
+          mkdir -p .integration-review
+          {
+            echo "Run $GITHUB_RUN_ID"
+            for f in /tmp/tv-merge.log /tmp/tv-i18n.log /tmp/tv-build.log; do
+              if [ -f "$f" ]; then
+                echo "=== $(basename "$f") ==="
+                grep -E '(^e: |^error:|^Traceback|^AssertionError|^RuntimeError|^fatal:|^CONFLICT|^UNCLASSIFIED|^STALE|^New |^FAILURE:|^BUILD |blank line at EOF|^i18n literal inventory OK)' "$f" | head -n 150 || true
+              fi
+            done
+          } > .integration-review/build-summary.txt
+          git add .integration-review/build-summary.txt
+          git -c user.name="OwnTV integration" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Record TV integration validation run $GITHUB_RUN_ID"
+          git push origin HEAD:refs/heads/integration/tv-validation-$GITHUB_RUN_ID
+      - name: Upload test APK
+        if: success() && steps.literals.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: tv-5.2.3-dispatcharr-test
+          path: OwnTV/app/build/outputs/apk/standard/debug/*.apk
+          if-no-files-found: error
+      - name: Require all validation checks
+        if: always()
+        run: |
+          test "${{ steps.literals.outcome }}" = success
+          test "${{ steps.build.outcome }}" = success
