@@ -94,6 +94,7 @@ class OwnTVApp : Application(), SingletonImageLoader.Factory, androidx.work.Conf
         super.onCreate()
         // The six icon colours are MainActivity + a suffix (see MainActivityColours.kt); core switches them.
         // Before the early returns: auto start opens the app from its bare process through this name.
+        tv.own.owntv.core.brand.AppIcon.configureDefault(tv.own.owntv.core.brand.AppIcon.PIXEL)
         tv.own.owntv.core.brand.AppIconSwitcher.mainActivityClass = MainActivity::class.java.name
         // "Restart now" after an icon change runs a few milliseconds in a process of its own; nothing
         // below may start there (core's AppRestartActivity).
@@ -113,7 +114,7 @@ class OwnTVApp : Application(), SingletonImageLoader.Factory, androidx.work.Conf
         // this value, so the line changes nothing today — it is here so the television names its own
         // repository instead of relying on core to guess it, the same as the phone app does. A
         // default that happens to be right for one app is a trap for every other one.
-        tv.own.owntv.core.CoreBuildInfo.releaseRepo = "ahXN00/OwnTV"
+        tv.own.owntv.core.CoreBuildInfo.releaseRepo = "faz17/OwnTV"
         // Fixed for this process before any player exists: the setting applies only after a restart.
         tv.own.owntv.core.player.FfmpegAudioSetting.load(this)
         // First thing after the context exists: a crash from here on leaves a trace on disk that the
@@ -131,6 +132,13 @@ class OwnTVApp : Application(), SingletonImageLoader.Factory, androidx.work.Conf
             androidContext(this@OwnTVApp)
             modules(coreModule, appModule, databaseModule, dataModule, playerModule)
         }
+        // Register encrypted backup support at application startup, independently of the backup screen.
+        val dispatcharrStore = tv.own.owntv.features.settings.DispatcharrConnectionStore.get(this)
+        org.koin.core.context.GlobalContext.get().get<tv.own.owntv.core.backup.BackupManager>()
+            .registerSupplementarySecret(object : tv.own.owntv.core.backup.BackupManager.SupplementarySecret {
+                override fun export(): String? = dispatcharrStore.exportBackupJson()
+                override fun restore(value: String) = dispatcharrStore.restoreBackupJson(value)
+            })
         Perf.stamp("koin-started")
         // A chosen icon colour ("Later", the first-run pick, a restore) reaches the launcher when the app
         // is next in the background, never while it is on screen.

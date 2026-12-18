@@ -85,9 +85,11 @@ class EpgSourcesViewModel(
         }
     }
 
-    fun update(source: EpgSource, name: String, url: String, userAgent: String?) {
+    fun update(source: EpgSource, name: String, url: String, userAgent: String?, autoRefresh: EpgRefresh, useLogos: Boolean) {
         viewModelScope.launch {
             val updated = source.copy(name = name.trim().ifBlank { source.name }, url = url.trim(), userAgent = userAgent?.trim()?.takeIf { it.isNotBlank() })
+            settings.setEpgAutoRefresh(source.id, autoRefresh)
+            settings.setEpgUseLogos(source.id, useLogos)
             store.update(updated)
             val base = epgDao.countForSources(listOf(updated.id))
             epgSyncScheduler.enqueueSync(updated.id, "update", base)

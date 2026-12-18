@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -48,6 +50,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Text
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 import tv.own.owntv.BuildConfig
 import tv.own.owntv.R
@@ -77,10 +80,9 @@ private enum class MoreItem { SETTINGS, FAVORITES, HISTORY, BACKUP, LOCAL_SYNC, 
 private val PIN_PAGES = setOf(MoreItem.BACKUP, MoreItem.LOCAL_SYNC, MoreItem.DEVELOPER)
 
 /**
- * More: the glass section sheet, topped by the profile, and one page on the right
- * for the item chosen with OK. Two layers, never three: ▲ ▼ move focus, OK selects the item (focus stays), ▶ enters the page, Back returns to
- * the sheet, Back again leaves More. Nothing opens full screen any more — Settings is the one door out,
- * through its group cards.
+ * More: the glass section sheet, topped by the profile. Non-Settings pages take over
+ * the content area when entered; Back restores the sheet, Back again leaves More.
+ * ▲ ▼ move focus, OK selects, ▶ enters the selected page.
  */
 @Composable
 fun MoreScreen(
@@ -102,6 +104,8 @@ fun MoreScreen(
     /** Back from Settings: land on the Settings page's first card instead of the rail. */
     restoreFocus: Boolean = false,
     onRestored: () -> Unit = {},
+    focusSettingsOnEntry: Boolean = false,
+    onSettingsFocused: () -> Unit = {},
     vm: MoreCountsViewModel = koinViewModel(),
     settingsVm: SettingsViewModel = koinViewModel(),
     pinVm: SettingsPinViewModel = koinViewModel(),
@@ -118,15 +122,45 @@ fun MoreScreen(
     val itemFocus = remember { MoreItem.entries.associateWith { FocusRequester() } }
     // What OK / ▶ focuses on the page: a fixed target, or the page's own choice (its first row).
     val pageTarget = remember { FocusRequester() }
+    val quickTarget = remember { FocusRequester() }
+    val preferences = org.koin.compose.koinInject<tv.own.owntv.core.settings.SettingsRepository>()
+    val hideSeconds by preferences.tvMoreHideSeconds.collectAsStateWithLifecycle(0)
+    var sheetHidden by remember { mutableStateOf(false) }
+    var revealedByBack by remember { mutableStateOf(false) }
+    var sheetTimer by remember { mutableIntStateOf(0) }
     var pageEntry by remember { mutableStateOf<(() -> Boolean)?>(null) }
     var pageFocused by remember { mutableStateOf(false) }
-    val enterPage: () -> Boolean = { pageEntry?.invoke() ?: runCatching { pageTarget.requestFocus() }.getOrDefault(false) }
-    val backToSheet: () -> Unit = { runCatching { itemFocus.getValue(selected).requestFocus() } }
+    // Expanding a non-Settings page hides the selector; Back restores it without losing selection.
+    val enterPage: () -> Boolean = {
+        if (selected != MoreItem.SETTINGS) sheetHidden = true
+        pageEntry?.invoke() ?: runCatching { pageTarget.requestFocus() }.getOrDefault(false)
+    }
+    val focusScope = androidx.compose.runtime.rememberCoroutineScope()
+    val backToSheet: () -> Unit = {
+        sheetHidden = false
+        revealedByBack = true
+        sheetTimer++
+        focusScope.launch {
+            withFrameNanos { }
+            runCatching { itemFocus.getValue(selected).requestFocus() }
+        }
+        Unit
+    }
     // Like the rail: ▲ ▼ move focus, OK selects the item (its page shows, focus stays on the item),
     // ▶ goes into the page that is shown.
     val choose: (MoreItem) -> Unit = { item ->
         when {
-            !pinShut(item) -> if (item != selected) { chosen = item; pageEntry = null }
+            !pinShut(item) -> {
+                if (item != selected) { chosen = item; pageEntry = null }
+                if (item != MoreItem.SETTINGS) {
+                    sheetHidden = true
+                    focusScope.launch {
+                        withFrameNanos { }
+                        withFrameNanos { }
+                        enterPage()
+                    }
+                }
+            }
             pinLock.loaded -> askPinFor = item
         }
     }
@@ -136,6 +170,19 @@ fun MoreScreen(
         onEntryHook?.invoke { runCatching { itemFocus.getValue(selected).requestFocus() }.getOrDefault(false) }
         onDispose { onEntryHook?.invoke(null) }
     }
+    // An explicit OK on More enters Quick settings.
+    LaunchedEffect(focusSettingsOnEntry) {
+        if (!focusSettingsOnEntry) return@LaunchedEffect
+        if (chosen != MoreItem.SETTINGS) {
+            chosen = MoreItem.SETTINGS
+            pageEntry = null
+        }
+        withFrameNanos { }
+        withFrameNanos { }
+        sheetHidden = false
+        if (!runCatching { quickTarget.requestFocus() }.getOrDefault(false)) enterPage()
+        onSettingsFocused()
+    }
     LaunchedEffect(restoreFocus) {
         if (!restoreFocus) return@LaunchedEffect
         withFrameNanos { }
@@ -144,7 +191,21 @@ fun MoreScreen(
         onRestored()
     }
     // Composed before the page, so a page's own Back (a step popup, a dialog) still wins over it.
-    BackHandler(enabled = pageFocused) { backToSheet() }
+    LaunchedEffect(pageFocused, selected, hideSeconds, revealedByBack, sheetTimer) {
+        if (selected != MoreItem.SETTINGS) return@LaunchedEffect
+        if (hideSeconds == 0) {
+            sheetHidden = false
+            revealedByBack = false
+        } else if (pageFocused || revealedByBack) {
+            kotlinx.coroutines.delay(hideSeconds * 1000L)
+            if (!pageFocused) {
+                if (!runCatching { quickTarget.requestFocus() }.getOrDefault(false) && !enterPage()) return@LaunchedEffect
+            }
+            sheetHidden = true
+            revealedByBack = false
+        }
+    }
+    BackHandler(enabled = pageFocused || sheetHidden) { backToSheet() }
 
     val favorites by vm.favorites.collectAsStateWithLifecycle()
     val history by vm.history.collectAsStateWithLifecycle()
@@ -157,8 +218,8 @@ fun MoreScreen(
     val logCount by produceState(0, logVersion) { value = withContext(Dispatchers.IO) { PlaybackErrorLog.read(context).size } }
 
     Box(modifier.fillMaxSize().onFocusChanged { if (it.hasFocus) onChildFocused() }) {
-        // --- The sheet (`.gsheet`, 440 wide at 24 / 24 / 24): the full height.
-        Column(
+        // The sheet is removed from layout and focus traversal while hidden.
+        if (!sheetHidden) Column(
             Modifier
                 .padding(start = 24.mpx, top = 24.mpx, bottom = 24.mpx)
                 .width(440.mpx)
@@ -168,11 +229,17 @@ fun MoreScreen(
                 // ◀ back from the page lands on the item that page belongs to.
                 .focusProperties { onEnter = { runCatching { itemFocus.getValue(selected).requestFocus() } } }
                 .onPreviewKeyEvent { e ->
+                    if (e.type == KeyEventType.KeyDown && revealedByBack) sheetTimer++
                     e.type == KeyEventType.KeyDown && e.key == Key.DirectionRight && enterPage()
                 }
                 .focusGroup(),
         ) {
             ProfileRow(profileName, playlistLabel, playlists, avatarId, avatarPath, onSwitchProfile, onPickAvatar)
+            // The vertical menu grows beyond the viewport at 120% zoom. Scroll only
+            // its entries, leaving the profile header and remote-control hints visible.
+            Column(
+                Modifier.weight(1f).verticalScroll(rememberScrollState()).focusGroup(),
+            ) {
             val item = @Composable { it: MoreItem, icon: OwnTVIcon, label: String, value: String?, warn: Boolean ->
                 StageGroupItem(
                     text = label, icon = icon, value = value, warn = warn,
@@ -196,7 +263,7 @@ fun MoreScreen(
             item(MoreItem.ABOUT, OwnTVIcon.INFO, stringResource(R.string.settings_about), BuildConfig.VERSION_NAME, false)
             // Maintainer-only; DEV_TOOLS is a compile-time constant, so R8 removes it from published APKs.
             if (BuildConfig.DEV_TOOLS) item(MoreItem.DEVELOPER, OwnTVIcon.GEAR, "Developer", "DEV", false)
-            Spacer(Modifier.weight(1f))
+            }
             StageKeyHints(
                 listOf(
                     stringResource(R.string.common_ok) to stringResource(R.string.content_key_select),
@@ -211,14 +278,14 @@ fun MoreScreen(
         // --- The page: everything right of the sheet, below the top-right cluster.
         Box(
             Modifier
-                .padding(start = 520.mpx, top = 128.mpx, end = 64.mpx)
+                .padding(start = if (sheetHidden) 64.mpx else 520.mpx, top = if (sheetHidden) 64.mpx else 128.mpx, end = 64.mpx)
                 .fillMaxSize()
                 .onFocusChanged { pageFocused = it.hasFocus },
         ) {
             val setEntry: (() -> Boolean) -> Unit = { pageEntry = it }
             when (selected) {
                 MoreItem.SETTINGS -> SettingsPage(
-                    entry = pageTarget, pinned = pinned.size,
+                    entry = pageTarget, pinned = pinned.size, quickEntry = quickTarget,
                     onOpenGroup = { onOpenSettings(it, false) },
                     onSearch = { onOpenSettings(null, true) },
                 )
@@ -245,7 +312,18 @@ fun MoreScreen(
         PinPrompt(
             pin = pin,
             door = tv.own.owntv.core.categorylock.PinDoor.SETTINGS,
-            onUnlock = { pinPagesUnlocked = true; askPinFor = null; chosen = pinItem; pageEntry = null },
+            onUnlock = {
+                pinPagesUnlocked = true
+                askPinFor = null
+                chosen = pinItem
+                pageEntry = null
+                sheetHidden = true
+                focusScope.launch {
+                    withFrameNanos { }
+                    withFrameNanos { }
+                    enterPage()
+                }
+            },
             onDismiss = { askPinFor = null },
         )
     }
