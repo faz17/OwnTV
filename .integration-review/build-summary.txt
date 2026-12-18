@@ -1,0 +1,172 @@
+Run 50306540887
+=== tv-i18n.log ===
+i18n literal inventory OK (bootstrap): 45 baseline + 1518 safe entries
+i18n literal inventory OK (bootstrap): 45 baseline + 1518 safe entries
+=== tv-build.log ===
+Fetching distribution.
+Downloading https://services.gradle.org/distributions/gradle-9.8.2-bin.zip
+..............10%..............20%...............30%..............40%...............50%..............60%...............70%..............80%...............90%..............100%
+
+Welcome to Gradle 9.8.2!
+
+Here are the highlights of this release:
+ - Java 27 support
+ - Maven mirror settings reuse
+ - Linked problem locations in build output
+
+For more details see https://docs.gradle.org/9.8.2/release-notes.html
+
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.8.2/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+Calculating task graph as no cached configuration is available for tasks: :app:assembleStandardDebug :app:testStandardDebugUnitTest
+> Task :OwnTV_Core:player-core:preBuild UP-TO-DATE
+> Task :app:generateStandardDebugAssets UP-TO-DATE
+> Task :OwnTV_Core:core:generateDebugAssets UP-TO-DATE
+> Task :OwnTV_Core:player-core:generateDebugAssets UP-TO-DATE
+> Task :OwnTV_Core:player-core:preDebugBuild UP-TO-DATE
+> Task :OwnTV_Core:player-core:processDebugNavigationResources
+> Task :OwnTV_Core:player-core:generateDebugResources
+> Task :OwnTV_Core:player-core:javaPreCompileDebug
+> Task :OwnTV_Core:player-core:writeDebugAarMetadata
+> Task :OwnTV_Core:player-core:mergeDebugAssets
+> Task :OwnTV_Core:player-core:packageDebugResources
+> Task :OwnTV_Core:player-core:extractDeepLinksDebug
+> Task :OwnTV_Core:player-core:processDebugManifest
+> Task :app:verifyI18nLiterals
+> Task :app:preBuild
+> Task :app:preStandardDebugBuild
+> Task :app:mergeStandardDebugNativeDebugMetadata NO-SOURCE
+> Task :app:generateStandardDebugBuildConfig
+> Task :app:generateStandardDebugResources
+> Task :OwnTV_Core:core:verifyI18nLiterals
+> Task :OwnTV_Core:core:preBuild
+> Task :OwnTV_Core:core:preDebugBuild
+> Task :OwnTV_Core:core:processDebugNavigationResources
+> Task :OwnTV_Core:core:generateDebugResources
+> Task :app:packageStandardDebugResources
+> Task :OwnTV_Core:player-core:mapDebugSourceSetPaths
+> Task :OwnTV_Core:player-core:mergeDebugJniLibFolders
+> Task :app:generateStandardDebugGlobalSynthetics
+> Task :app:processStandardDebugNavigationResources
+> Task :OwnTV_Core:core:packageDebugResources
+> Task :OwnTV_Core:player-core:parseDebugLocalResources
+> Task :app:desugarStandardDebugFileDependencies
+> Task :app:mapStandardDebugSourceSetPaths
+> Task :OwnTV_Core:core:parseDebugLocalResources
+> Task :app:parseStandardDebugLocalResources
+> Task :app:javaPreCompileStandardDebug
+> Task :app:createStandardDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksStandardDebug
+> Task :app:compileStandardDebugNavigationResources
+> Task :app:mergeStandardDebugJniLibFolders
+> Task :app:writeStandardDebugAppMetadata
+> Task :app:writeStandardDebugSigningConfigVersions
+> Task :app:preStandardDebugUnitTestBuild
+> Task :OwnTV_Core:core:generateDebugRFile
+> Task :app:javaPreCompileStandardDebugUnitTest
+> Task :OwnTV_Core:player-core:generateDebugRFile
+> Task :OwnTV_Core:core:generateDebugBuildConfig
+> Task :OwnTV_Core:core:javaPreCompileDebug
+> Task :app:checkStandardDebugDuplicateClasses
+> Task :app:generateStandardDebugRFile
+> Task :app:validateSigningStandardDebug
+> Task :OwnTV_Core:core:mergeDebugAssets
+> Task :app:mergeStandardDebugAssets
+> Task :app:mergeStandardDebugResources
+> Task :OwnTV_Core:core:kspDebugKotlin
+> Task :app:mergeExtDexStandardDebug
+> Task :OwnTV_Core:core:writeDebugAarMetadata
+> Task :app:compressStandardDebugAssets
+> Task :app:checkStandardDebugAarMetadata
+> Task :OwnTV_Core:core:extractDeepLinksDebug FROM-CACHE
+> Task :OwnTV_Core:core:processDebugManifest
+> Task :OwnTV_Core:player-core:compileDebugLibraryResources
+> Task :OwnTV_Core:core:mapDebugSourceSetPaths
+> Task :app:processStandardDebugMainManifest
+> Task :app:processStandardDebugManifest
+> Task :app:processStandardDebugManifestForPackage
+> Task :OwnTV_Core:player-core:mergeDebugNativeLibs NO-SOURCE
+> Task :OwnTV_Core:player-core:copyDebugJniLibsProjectOnly
+> Task :OwnTV_Core:core:mergeDebugJniLibFolders
+> Task :OwnTV_Core:core:mergeDebugNativeLibs NO-SOURCE
+> Task :OwnTV_Core:core:copyDebugJniLibsProjectOnly
+> Task :OwnTV_Core:core:compileDebugLibraryResources
+> Task :app:processStandardDebugResources
+> Task :app:mergeStandardDebugNativeLibs
+> Task :app:stripStandardDebugDebugSymbols
+> Task :OwnTV_Core:core:compileDebugKotlin
+w: file:///home/runner/work/OwnTV/OwnTV/OwnTV_Core/core/src/main/java/tv/own/owntv/core/dispatcharr/DispatcharrApi.kt:235:13 Expression is unused.
+w: file:///home/runner/work/OwnTV/OwnTV/OwnTV_Core/core/src/main/java/tv/own/owntv/core/dispatcharr/DispatcharrApi.kt:420:9 Expression is unused.
+w: file:///home/runner/work/OwnTV/OwnTV/OwnTV_Core/core/src/main/java/tv/own/owntv/core/dispatcharr/DispatcharrApi.kt:431:9 Expression is unused.
+w: file:///home/runner/work/OwnTV/OwnTV/OwnTV_Core/core/src/main/java/tv/own/owntv/core/dispatcharr/DispatcharrApi.kt:466:45 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///home/runner/work/OwnTV/OwnTV/OwnTV_Core/core/src/main/java/tv/own/owntv/core/jellyfin/JellyfinProgress.kt:187:35 Condition is always 'true'.
+w: file:///home/runner/work/OwnTV/OwnTV/OwnTV_Core/core/src/main/java/tv/own/owntv/core/sports/EspnParser.kt:83:37 Unnecessary safe call on a non-null receiver of type 'JSONObject'.
+w: file:///home/runner/work/OwnTV/OwnTV/OwnTV_Core/core/src/main/java/tv/own/owntv/core/sync/work/LocalAutoSyncStarter.kt:98:21 'val allNetworks: Array<(out) Network!>' is deprecated. Deprecated in Java.
+
+> Task :OwnTV_Core:core:processDebugJavaRes
+> Task :OwnTV_Core:core:compileDebugJavaWithJavac
+> Task :OwnTV_Core:core:bundleLibCompileToJarDebug
+> Task :OwnTV_Core:core:bundleLibRuntimeToJarDebug
+> Task :OwnTV_Core:core:bundleLibRuntimeToDirDebug
+> Task :OwnTV_Core:player-core:compileDebugKotlin
+> Task :OwnTV_Core:player-core:processDebugJavaRes
+> Task :OwnTV_Core:player-core:compileDebugJavaWithJavac
+> Task :OwnTV_Core:player-core:bundleLibRuntimeToJarDebug
+> Task :OwnTV_Core:player-core:bundleLibCompileToJarDebug
+> Task :OwnTV_Core:player-core:bundleLibRuntimeToDirDebug
+> Task :app:kspStandardDebugKotlin
+> Task :app:mergeLibDexStandardDebug
+> Task :app:compileStandardDebugKotlin
+w: file:///home/runner/work/OwnTV/OwnTV/OwnTV/app/src/main/java/tv/own/owntv/features/epg/GuideStage.kt:389:105 Unnecessary non-null assertion (!!) on a non-null receiver of type 'RecordingEntity'.
+w: file:///home/runner/work/OwnTV/OwnTV/OwnTV/app/src/main/java/tv/own/owntv/features/epg/GuideStage.kt:390:107 Unnecessary non-null assertion (!!) on a non-null receiver of type 'RecordingEntity'.
+w: file:///home/runner/work/OwnTV/OwnTV/OwnTV/app/src/main/java/tv/own/owntv/features/more/MoreScreen.kt:147:9 Expression is unused.
+w: file:///home/runner/work/OwnTV/OwnTV/OwnTV/app/src/main/java/tv/own/owntv/features/sports/SportsMatchScreen.kt:437:33 Unnecessary non-null assertion (!!) on a non-null receiver of type 'Competitor'.
+w: file:///home/runner/work/OwnTV/OwnTV/OwnTV/app/src/main/java/tv/own/owntv/player/PlayerHudChrome.kt:173:37 Condition is always 'true'.
+w: file:///home/runner/work/OwnTV/OwnTV/OwnTV/app/src/main/java/tv/own/owntv/ui/components/ChannelLogoTile.kt:102:33 Condition is always 'true'.
+
+> Task :app:processStandardDebugJavaRes
+> Task :app:mergeStandardDebugJavaResource
+> Task :app:compileStandardDebugJavaWithJavac
+> Task :app:bundleStandardDebugClassesToCompileJar
+> Task :app:bundleStandardDebugClassesToRuntimeJar
+> Task :app:kspStandardDebugUnitTestKotlin
+> Task :app:compileStandardDebugUnitTestKotlin
+> Task :app:compileStandardDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:processStandardDebugUnitTestJavaRes
+
+> Task :app:testStandardDebugUnitTest
+
+SettingsSearchCoverageTest > every settings screen can be found by search FAILED
+    java.lang.AssertionError at SettingsSearchCoverageTest.kt:52
+
+SettingsSearchCoverageTest > every setting inside a settings sub-screen can be found by search FAILED
+    java.lang.AssertionError at SettingsSearchCoverageTest.kt:190
+
+283 tests completed, 2 failed
+
+> Task :app:testStandardDebugUnitTest FAILED
+> Task :app:dexBuilderStandardDebug
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/build-1797601069357.json
+
+[Incubating] Problems report is available at: file:///home/runner/work/OwnTV/OwnTV/OwnTV/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:testStandardDebugUnitTest'.
+> There were failing tests. See the report at: file:///home/runner/work/OwnTV/OwnTV/OwnTV/app/build/reports/tests/testStandardDebugUnitTest/index.html
+
+* Try:
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.8.2/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD FAILED in 5m 58s
+87 actionable tasks: 86 executed, 1 from cache
+Configuration cache entry stored.
+FAILURE: Build failed with an exception.
+BUILD FAILED in 5m 58s
