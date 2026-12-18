@@ -1,0 +1,66 @@
+Run 50298279570
+From https://github.com/faz17/OwnTV
+ * branch              feature/dispatcharr-source-switch -> FETCH_HEAD
+ * branch              integration/upstream-review-20261218 -> FETCH_HEAD
+HEAD is now at a893a469 fix(tv): persist EPG refresh before sync and check startup outside Compose
+Auto-merging .github/workflows/android.yml
+Auto-merging CHANGELOG.md
+CONFLICT (content): Merge conflict in CHANGELOG.md
+Auto-merging README.md
+Auto-merging app/src/main/java/tv/own/owntv/di/AppModule.kt
+CONFLICT (modify/delete): app/src/main/java/tv/own/owntv/features/downloads/DownloadDestinationDialogs.kt deleted in HEAD and modified in fcbea647788d5ecb46c97b0c90c0edda70be66b7.  Version fcbea647788d5ecb46c97b0c90c0edda70be66b7 of app/src/main/java/tv/own/owntv/features/downloads/DownloadDestinationDialogs.kt left in tree.
+Auto-merging app/src/main/java/tv/own/owntv/features/downloads/DownloadsScreen.kt
+CONFLICT (content): Merge conflict in app/src/main/java/tv/own/owntv/features/downloads/DownloadsScreen.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/downloads/DownloadsViewModel.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/epg/EpgScreen.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/epg/GuideStage.kt
+CONFLICT (modify/delete): app/src/main/java/tv/own/owntv/features/files/FilePlacesPanel.kt deleted in HEAD and modified in fcbea647788d5ecb46c97b0c90c0edda70be66b7.  Version fcbea647788d5ecb46c97b0c90c0edda70be66b7 of app/src/main/java/tv/own/owntv/features/files/FilePlacesPanel.kt left in tree.
+CONFLICT (modify/delete): app/src/main/java/tv/own/owntv/features/files/JellyfinMusicScreen.kt deleted in HEAD and modified in fcbea647788d5ecb46c97b0c90c0edda70be66b7.  Version fcbea647788d5ecb46c97b0c90c0edda70be66b7 of app/src/main/java/tv/own/owntv/features/files/JellyfinMusicScreen.kt left in tree.
+Auto-merging app/src/main/java/tv/own/owntv/features/home/HomeScreen.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/live/LiveScreen.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/live/LiveStage.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/more/MorePages.kt
+CONFLICT (content): Merge conflict in app/src/main/java/tv/own/owntv/features/more/MorePages.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/movies/MovieViewModel.kt
+CONFLICT (content): Merge conflict in app/src/main/java/tv/own/owntv/features/movies/MovieViewModel.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/series/SeriesScreen.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/settings/ManageSourcesScreen.kt
+CONFLICT (content): Merge conflict in app/src/main/java/tv/own/owntv/features/settings/ManageSourcesScreen.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/settings/SettingsViewModel.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/setup/AddSourceScreen.kt
+CONFLICT (content): Merge conflict in app/src/main/java/tv/own/owntv/features/setup/AddSourceScreen.kt
+CONFLICT (modify/delete): app/src/main/java/tv/own/owntv/features/setup/JellyfinSourceFields.kt deleted in HEAD and modified in fcbea647788d5ecb46c97b0c90c0edda70be66b7.  Version fcbea647788d5ecb46c97b0c90c0edda70be66b7 of app/src/main/java/tv/own/owntv/features/setup/JellyfinSourceFields.kt left in tree.
+Auto-merging app/src/main/java/tv/own/owntv/features/shell/OwnTVShell.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/shell/components/SettingsScreen.kt
+CONFLICT (content): Merge conflict in app/src/main/java/tv/own/owntv/features/shell/components/SettingsScreen.kt
+Auto-merging app/src/main/java/tv/own/owntv/player/AudioNowPlayingBar.kt
+CONFLICT (content): Merge conflict in app/src/main/java/tv/own/owntv/player/AudioNowPlayingBar.kt
+Auto-merging app/src/main/java/tv/own/owntv/player/PlayerHud.kt
+Auto-merging app/src/main/java/tv/own/owntv/player/PlayerHudDialogs.kt
+Auto-merging extras/OwnTV_Master_Product_Brief.md
+CONFLICT (content): Merge conflict in extras/OwnTV_Master_Product_Brief.md
+Auto-merging extras/USER_GUIDE.md
+CONFLICT (content): Merge conflict in extras/USER_GUIDE.md
+Auto-merging tools/i18n/safe_literals.txt
+CONFLICT (content): Merge conflict in tools/i18n/safe_literals.txt
+Automatic merge failed; fix conflicts and then commit the result.
+[detached HEAD 01fcdc3e] Merge TV 5.2.3 upstream with Dispatcharr integration candidate
+=== tv-i18n.log ===
+i18n literal inventory OK (bootstrap): 45 baseline + 1518 safe entries
+=== tv-build.log ===
+e: file:///home/runner/work/OwnTV/OwnTV/OwnTV/app/src/main/java/tv/own/owntv/features/shell/OwnTVShell.kt:909:9 'when' expression must be exhaustive. Add the 'TOGGLE_FAVORITE', 'RECORD_OR_DOWNLOAD' branches or an 'else' branch.
+e: file:///home/runner/work/OwnTV/OwnTV/OwnTV/app/src/main/java/tv/own/owntv/features/shell/OwnTVShell.kt:2386:46 Unresolved reference 'restoreInProgress' on receiver of type 'SettingsRepository'.
+e: file:///home/runner/work/OwnTV/OwnTV/OwnTV/app/src/main/java/tv/own/owntv/player/AudioNowPlayingBar.kt:130:16 Unresolved reference 'koinInject'.
+e: file:///home/runner/work/OwnTV/OwnTV/OwnTV/app/src/main/java/tv/own/owntv/player/AudioNowPlayingBar.kt:131:25 Unresolved reference 'koinInject'.
+e: file:///home/runner/work/OwnTV/OwnTV/OwnTV/app/src/main/java/tv/own/owntv/player/AudioNowPlayingBar.kt:131:36 Unresolved reference 'SettingsRepository'.
+e: file:///home/runner/work/OwnTV/OwnTV/OwnTV/app/src/main/java/tv/own/owntv/player/AudioNowPlayingBar.kt:132:20 Unresolved reference 'produceState'.
+e: file:///home/runner/work/OwnTV/OwnTV/OwnTV/app/src/main/java/tv/own/owntv/player/AudioNowPlayingBar.kt:132:33 Unresolved reference 'AudioTags'.
+e: file:///home/runner/work/OwnTV/OwnTV/OwnTV/app/src/main/java/tv/own/owntv/player/AudioNowPlayingBar.kt:133:9 Unresolved reference 'value'.
+e: file:///home/runner/work/OwnTV/OwnTV/OwnTV/app/src/main/java/tv/own/owntv/player/AudioNowPlayingBar.kt:133:28 Suspend function 'suspend fun OwnTVPlayer.audioTags(meta: MediaMeta): AudioTags?' can only be called from a coroutine or another suspend function.
+e: file:///home/runner/work/OwnTV/OwnTV/OwnTV/app/src/main/java/tv/own/owntv/player/AudioNowPlayingBar.kt:135:20 Unresolved reference 'produceState'.
+e: file:///home/runner/work/OwnTV/OwnTV/OwnTV/app/src/main/java/tv/own/owntv/player/AudioNowPlayingBar.kt:135:33 Unresolved reference 'Bitmap'.
+e: file:///home/runner/work/OwnTV/OwnTV/OwnTV/app/src/main/java/tv/own/owntv/player/AudioNowPlayingBar.kt:136:9 Unresolved reference 'value'.
+e: file:///home/runner/work/OwnTV/OwnTV/OwnTV/app/src/main/java/tv/own/owntv/player/AudioNowPlayingBar.kt:137:9 Unresolved reference 'value'.
+e: file:///home/runner/work/OwnTV/OwnTV/OwnTV/app/src/main/java/tv/own/owntv/player/AudioNowPlayingBar.kt:137:28 Suspend function 'suspend fun OwnTVPlayer.audioArtwork(meta: MediaMeta, tags: AudioTags?, online: Boolean, http: OkHttpClient): Bitmap?' can only be called from a coroutine or another suspend function.
+FAILURE: Build failed with an exception.
+BUILD FAILED in 5m 15s
