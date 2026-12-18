@@ -1,0 +1,262 @@
+{
+  "official": "fcbea647788d5ecb46c97b0c90c0edda70be66b7",
+  "customized": "a893a469c8d96ea44714085bceb487ef2e320fe8",
+  "base": "0288cca6775db98d57b3e055112e1f57a602009a",
+  "merge_exit": 1,
+  "conflicts": [
+    {
+      "path": "CHANGELOG.md",
+      "stages": {
+        "1": {
+          "mode": "100644",
+          "sha": "d7e01c52fdff6fd20336385a843533ea6eaa3979"
+        },
+        "2": {
+          "mode": "100644",
+          "sha": "ba99fd08f0999fea3bb21e1ced39f78eada914c6"
+        },
+        "3": {
+          "mode": "100644",
+          "sha": "d165f7e166c0a0340e233da7d6989839c0824951"
+        }
+      },
+      "report": "conflicts/000.txt"
+    },
+    {
+      "path": "app/src/main/java/tv/own/owntv/features/downloads/DownloadDestinationDialogs.kt",
+      "stages": {
+        "1": {
+          "mode": "100644",
+          "sha": "bc78d4a23891cfa2d31f56036eec25943ebebff4"
+        },
+        "3": {
+          "mode": "100644",
+          "sha": "457cbb32e95ed67010506a0e6d63598093575ef0"
+        }
+      },
+      "report": "conflicts/001.txt"
+    },
+    {
+      "path": "app/src/main/java/tv/own/owntv/features/downloads/DownloadsScreen.kt",
+      "stages": {
+        "1": {
+          "mode": "100644",
+          "sha": "1775638e2f2221bf1f4913b2adc91c4f2667beb6"
+        },
+        "2": {
+          "mode": "100644",
+          "sha": "1d6c35440a317c293c80b7af58c905c636a4f6f6"
+        },
+        "3": {
+          "mode": "100644",
+          "sha": "7661eeefcd0b19ff98f46488cf2535f570b7591c"
+        }
+      },
+      "report": "conflicts/002.txt"
+    },
+    {
+      "path": "app/src/main/java/tv/own/owntv/features/files/FilePlacesPanel.kt",
+      "stages": {
+        "1": {
+          "mode": "100644",
+          "sha": "fc96670fe60ce04cf4bfcbf840fa70929b55f8a3"
+        },
+        "3": {
+          "mode": "100644",
+          "sha": "1030442e8bba7c68794cbb9794076e63d8af7128"
+        }
+      },
+      "report": "conflicts/003.txt"
+    },
+    {
+      "path": "app/src/main/java/tv/own/owntv/features/files/JellyfinMusicScreen.kt",
+      "stages": {
+        "1": {
+          "mode": "100644",
+          "sha": "b0beb51338ed6faa7c64f8c8174468fe122ff640"
+        },
+        "3": {
+          "mode": "100644",
+          "sha": "2b740d157dd2d8625cd1f05611635e9a5510fcaf"
+        }
+      },
+      "report": "conflicts/004.txt"
+    },
+    {
+      "path": "app/src/main/java/tv/own/owntv/features/more/MorePages.kt",
+      "stages": {
+        "1": {
+          "mode": "100644",
+          "sha": "a97bdbd5d021239339947bea655c68da88e5dcb8"
+        },
+        "2": {
+          "mode": "100644",
+          "sha": "81dce6ccf5b28ab77c077deb97d18cccf9fab048"
+        },
+        "3": {
+          "mode": "100644",
+          "sha": "8727e37360c5e8871d747a1330473b774a9d1a1c"
+        }
+      },
+      "report": "conflicts/005.txt"
+    },
+    {
+      "path": "app/src/main/java/tv/own/owntv/features/movies/MovieViewModel.kt",
+      "stages": {
+        "1": {
+          "mode": "100644",
+          "sha": "fa531ebab9488f66191e53d21f3ef209699fff3f"
+        },
+        "2": {
+          "mode": "100644",
+          "sha": "cd12eeee7c3615d09ec5863a01cec686f48bae69"
+        },
+        "3": {
+          "mode": "100644",
+          "sha": "4ee56d1eb13231ab7ad19aa99d0c45fee240a4c1"
+        }
+      },
+      "report": "conflicts/006.txt"
+    },
+    {
+      "path": "app/src/main/java/tv/own/owntv/features/settings/ManageSourcesScreen.kt",
+      "stages": {
+        "1": {
+          "mode": "100644",
+          "sha": "354c63c7ea0f716d6994b182bfc7ba61624e9246"
+        },
+        "2": {
+          "mode": "100644",
+          "sha": "a4378b4beed7c44c999868ccf63c0953daa42469"
+        },
+        "3": {
+          "mode": "100644",
+          "sha": "e3f0c04276daa534232bfe02bc1119bd872c1b75"
+        }
+      },
+      "report": "conflicts/007.txt"
+    },
+    {
+      "path": "app/src/main/java/tv/own/owntv/features/setup/AddSourceScreen.kt",
+      "stages": {
+        "1": {
+          "mode": "100644",
+          "sha": "bf83c3b6101df377ca30238f492ad1f01444f7ec"
+        },
+        "2": {
+          "mode": "100644",
+          "sha": "222d09254be8714fb1617e7afadb59762deab2d4"
+        },
+        "3": {
+          "mode": "100644",
+          "sha": "10c930369757f010892214475c6d06e4d2e490ba"
+        }
+      },
+      "report": "conflicts/008.txt"
+    },
+    {
+      "path": "app/src/main/java/tv/own/owntv/features/setup/JellyfinSourceFields.kt",
+      "stages": {
+        "1": {
+          "mode": "100644",
+          "sha": "4b0ac2e360445c11116bb0e3fdd48638837ba871"
+        },
+        "3": {
+          "mode": "100644",
+          "sha": "d6131afee24189f68a5c0cdd3be4af244159bc1e"
+        }
+      },
+      "report": "conflicts/009.txt"
+    },
+    {
+      "path": "app/src/main/java/tv/own/owntv/features/shell/components/SettingsScreen.kt",
+      "stages": {
+        "1": {
+          "mode": "100644",
+          "sha": "a204bdc5467af7fb3be3fc43dcaf19806ff4346f"
+        },
+        "2": {
+          "mode": "100644",
+          "sha": "913da3c49e76ee9cde756f36acc055764edf96dd"
+        },
+        "3": {
+          "mode": "100644",
+          "sha": "a0a67f8dc8d3e80631e22479ee51828d8a478856"
+        }
+      },
+      "report": "conflicts/010.txt"
+    },
+    {
+      "path": "app/src/main/java/tv/own/owntv/player/AudioNowPlayingBar.kt",
+      "stages": {
+        "1": {
+          "mode": "100644",
+          "sha": "9185373ac2e5c711bd611f1f78e8072edc49cc79"
+        },
+        "2": {
+          "mode": "100644",
+          "sha": "b86604fa7d783a276139aaf242bd960df34cb025"
+        },
+        "3": {
+          "mode": "100644",
+          "sha": "168da1dc83ec05f8556c86121a271e1d7dde4555"
+        }
+      },
+      "report": "conflicts/011.txt"
+    },
+    {
+      "path": "extras/OwnTV_Master_Product_Brief.md",
+      "stages": {
+        "1": {
+          "mode": "100644",
+          "sha": "2a94187e17c6267b031c721ff8c418fb3111c97a"
+        },
+        "2": {
+          "mode": "100644",
+          "sha": "496e9fbac5990d92b4ca0d384f56ffb90718546d"
+        },
+        "3": {
+          "mode": "100644",
+          "sha": "341c0c20c97955c15ae2dd9ae846f2fd5c841841"
+        }
+      },
+      "report": "conflicts/012.txt"
+    },
+    {
+      "path": "extras/USER_GUIDE.md",
+      "stages": {
+        "1": {
+          "mode": "100644",
+          "sha": "3666ac276d900030426910774ef9d8e47d15e1a3"
+        },
+        "2": {
+          "mode": "100644",
+          "sha": "35502958822e43f7a16c92d2063c1c4430ca3557"
+        },
+        "3": {
+          "mode": "100644",
+          "sha": "fba89101efda4d8e1d2dc02ad26b7eb38197fac0"
+        }
+      },
+      "report": "conflicts/013.txt"
+    },
+    {
+      "path": "tools/i18n/safe_literals.txt",
+      "stages": {
+        "1": {
+          "mode": "100644",
+          "sha": "2e192fa5e69284d9fa3a000f0f8cf5478de67102"
+        },
+        "2": {
+          "mode": "100644",
+          "sha": "5e00cdcad012f66951c706a5e8ed33fb9d4a6f0b"
+        },
+        "3": {
+          "mode": "100644",
+          "sha": "611ba6d4bf6be61b6ccf22357bea5eac78d5875d"
+        }
+      },
+      "report": "conflicts/014.txt"
+    }
+  ]
+}

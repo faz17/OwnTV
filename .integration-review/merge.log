@@ -1,0 +1,41 @@
+Auto-merging .github/workflows/android.yml
+Auto-merging CHANGELOG.md
+CONFLICT (content): Merge conflict in CHANGELOG.md
+Auto-merging README.md
+Auto-merging app/src/main/java/tv/own/owntv/di/AppModule.kt
+CONFLICT (modify/delete): app/src/main/java/tv/own/owntv/features/downloads/DownloadDestinationDialogs.kt deleted in HEAD and modified in fcbea647788d5ecb46c97b0c90c0edda70be66b7.  Version fcbea647788d5ecb46c97b0c90c0edda70be66b7 of app/src/main/java/tv/own/owntv/features/downloads/DownloadDestinationDialogs.kt left in tree.
+Auto-merging app/src/main/java/tv/own/owntv/features/downloads/DownloadsScreen.kt
+CONFLICT (content): Merge conflict in app/src/main/java/tv/own/owntv/features/downloads/DownloadsScreen.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/downloads/DownloadsViewModel.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/epg/EpgScreen.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/epg/GuideStage.kt
+CONFLICT (modify/delete): app/src/main/java/tv/own/owntv/features/files/FilePlacesPanel.kt deleted in HEAD and modified in fcbea647788d5ecb46c97b0c90c0edda70be66b7.  Version fcbea647788d5ecb46c97b0c90c0edda70be66b7 of app/src/main/java/tv/own/owntv/features/files/FilePlacesPanel.kt left in tree.
+CONFLICT (modify/delete): app/src/main/java/tv/own/owntv/features/files/JellyfinMusicScreen.kt deleted in HEAD and modified in fcbea647788d5ecb46c97b0c90c0edda70be66b7.  Version fcbea647788d5ecb46c97b0c90c0edda70be66b7 of app/src/main/java/tv/own/owntv/features/files/JellyfinMusicScreen.kt left in tree.
+Auto-merging app/src/main/java/tv/own/owntv/features/home/HomeScreen.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/live/LiveScreen.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/live/LiveStage.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/more/MorePages.kt
+CONFLICT (content): Merge conflict in app/src/main/java/tv/own/owntv/features/more/MorePages.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/movies/MovieViewModel.kt
+CONFLICT (content): Merge conflict in app/src/main/java/tv/own/owntv/features/movies/MovieViewModel.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/series/SeriesScreen.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/settings/ManageSourcesScreen.kt
+CONFLICT (content): Merge conflict in app/src/main/java/tv/own/owntv/features/settings/ManageSourcesScreen.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/settings/SettingsViewModel.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/setup/AddSourceScreen.kt
+CONFLICT (content): Merge conflict in app/src/main/java/tv/own/owntv/features/setup/AddSourceScreen.kt
+CONFLICT (modify/delete): app/src/main/java/tv/own/owntv/features/setup/JellyfinSourceFields.kt deleted in HEAD and modified in fcbea647788d5ecb46c97b0c90c0edda70be66b7.  Version fcbea647788d5ecb46c97b0c90c0edda70be66b7 of app/src/main/java/tv/own/owntv/features/setup/JellyfinSourceFields.kt left in tree.
+Auto-merging app/src/main/java/tv/own/owntv/features/shell/OwnTVShell.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/shell/components/SettingsScreen.kt
+CONFLICT (content): Merge conflict in app/src/main/java/tv/own/owntv/features/shell/components/SettingsScreen.kt
+Auto-merging app/src/main/java/tv/own/owntv/player/AudioNowPlayingBar.kt
+CONFLICT (content): Merge conflict in app/src/main/java/tv/own/owntv/player/AudioNowPlayingBar.kt
+Auto-merging app/src/main/java/tv/own/owntv/player/PlayerHud.kt
+Auto-merging app/src/main/java/tv/own/owntv/player/PlayerHudDialogs.kt
+Auto-merging extras/OwnTV_Master_Product_Brief.md
+CONFLICT (content): Merge conflict in extras/OwnTV_Master_Product_Brief.md
+Auto-merging extras/USER_GUIDE.md
+CONFLICT (content): Merge conflict in extras/USER_GUIDE.md
+Auto-merging tools/i18n/safe_literals.txt
+CONFLICT (content): Merge conflict in tools/i18n/safe_literals.txt
+Automatic merge failed; fix conflicts and then commit the result.
