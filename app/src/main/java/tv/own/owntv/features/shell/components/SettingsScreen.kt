@@ -281,6 +281,11 @@ fun SettingsScreen(
         }
     }
     val settingsVm: SettingsViewModel = koinViewModel()
+    val audioSettings = org.koin.compose.koinInject<tv.own.owntv.core.settings.SettingsRepository>()
+    val audioSettingsScope = rememberCoroutineScope()
+    val onlineLyrics by audioSettings.onlineLyrics.collectAsStateWithLifecycle(true)
+    val onlineCovers by audioSettings.onlineCovers.collectAsStateWithLifecycle(true)
+    val audioBackKeepsPlaying by audioSettings.audioBackKeepsPlaying.collectAsStateWithLifecycle(true)
     val appIcon by settingsVm.appIcon.collectAsStateWithLifecycle()
     val brandAccent by settingsVm.brandAccentTriangle.collectAsStateWithLifecycle()
     val languageVm: LanguageSettingsViewModel = koinViewModel()
@@ -723,6 +728,29 @@ fun SettingsScreen(
             onClick = { open(SettingsTab.METADATA) },
         ),
         RootRow(
+            tabRowKey(SettingsTab.THEINTRODB), TileTone.PRIMARY, OwnTVIcon.SKIP_NEXT,
+            title = stringResource(R.string.settings_theintrodb), desc = stringResource(R.string.settings_theintrodb_root_description),
+            focus = rowFocus.getValue(SettingsTab.THEINTRODB),
+            onClick = { open(SettingsTab.THEINTRODB) },
+        ),
+        RootRow(
+            "online_lyrics", TileTone.PRIMARY, OwnTVIcon.AUDIO,
+            title = stringResource(R.string.audio_online_lyrics), value = SettingValue.Switch(onlineLyrics),
+            onClick = { audioSettingsScope.launch { audioSettings.setOnlineLyrics(!onlineLyrics) } },
+        ),
+        RootRow(
+            "online_covers", TileTone.PRIMARY, OwnTVIcon.IMAGE,
+            title = stringResource(R.string.audio_online_covers), value = SettingValue.Switch(onlineCovers),
+            onClick = { audioSettingsScope.launch { audioSettings.setOnlineCovers(!onlineCovers) } },
+        ),
+        RootRow(
+            "audio_back_keeps_playing", TileTone.PRIMARY, OwnTVIcon.AUDIO,
+            title = stringResource(R.string.audio_back_keeps_playing),
+            desc = stringResource(R.string.audio_back_keeps_playing_description),
+            value = SettingValue.Switch(audioBackKeepsPlaying),
+            onClick = { audioSettingsScope.launch { audioSettings.setAudioBackKeepsPlaying(!audioBackKeepsPlaying) } },
+        ),
+        RootRow(
             tabRowKey(SettingsTab.OPEN_SUBTITLES), TileTone.PRIMARY, OwnTVIcon.SUBTITLE,
             title = stringResource(R.string.settings_open_subtitles), desc = stringResource(R.string.settings_open_subtitles_description),
             focus = rowFocus.getValue(SettingsTab.OPEN_SUBTITLES),
@@ -980,6 +1008,17 @@ fun SettingsScreen(
         // Settings under a sub-heading name it too ("Sound & subtitles › Languages & subtitles"),
         // built from the same format string the row itself uses, so the separator and its spacing
         // stay translated rather than hard-coded here.
+    fun focusContentSetting(key: String) {
+        searchQuery = ""
+        searchMode = false
+        selectedGroup = groupOfKey.getValue(key)
+        menuReturnKey = null
+        audioSettingsScope.launch {
+            withFrameNanos { }
+            menuReturnKey = key
+        }
+    }
+
     val searchResults: List<SettingsSearchEntry> = if (searchQuery.isBlank()) emptyList() else {
         val entries = listOfNotNull(
             SettingsSearchEntry(stringResource(R.string.settings_app_group), stringResource(R.string.settings_language), stringResource(R.string.settings_search_keywords_language), OwnTVIcon.LANGUAGE, TileTone.PRIMARY,
@@ -1009,6 +1048,10 @@ fun SettingsScreen(
         SettingsSearchEntry(stringResource(R.string.settings_group_layout), stringResource(R.string.settings_browsing_lists), stringResource(R.string.settings_search_keywords_browsing), OwnTVIcon.LIST_GRID, TileTone.PRIMARY) { open(SettingsTab.BROWSING) },
             SettingsSearchEntry(stringResource(R.string.settings_group_layout), stringResource(R.string.settings_home_root), stringResource(R.string.settings_search_keywords_home), OwnTVIcon.HOME, TileTone.SECONDARY) { open(SettingsTab.HOME) },
             SettingsSearchEntry(stringResource(R.string.settings_group_content_metadata), stringResource(R.string.settings_metadata), stringResource(R.string.settings_search_keywords_metadata), OwnTVIcon.IMAGE, TileTone.PRIMARY) { open(SettingsTab.METADATA) },
+            SettingsSearchEntry(stringResource(R.string.settings_group_content_metadata), stringResource(R.string.settings_theintrodb), stringResource(R.string.settings_theintrodb_root_description), OwnTVIcon.SKIP_NEXT, TileTone.PRIMARY) { open(SettingsTab.THEINTRODB) },
+            SettingsSearchEntry(stringResource(R.string.settings_group_content_metadata), stringResource(R.string.audio_online_lyrics), stringResource(R.string.settings_group_summary_content_metadata), OwnTVIcon.AUDIO, TileTone.PRIMARY) { focusContentSetting("online_lyrics") },
+            SettingsSearchEntry(stringResource(R.string.settings_group_content_metadata), stringResource(R.string.audio_online_covers), stringResource(R.string.settings_group_summary_content_metadata), OwnTVIcon.IMAGE, TileTone.PRIMARY) { focusContentSetting("online_covers") },
+            SettingsSearchEntry(stringResource(R.string.settings_group_content_metadata), stringResource(R.string.audio_back_keeps_playing), stringResource(R.string.audio_back_keeps_playing_description), OwnTVIcon.AUDIO, TileTone.PRIMARY) { focusContentSetting("audio_back_keeps_playing") },
             // No entries for the download folder, Backup, Local sync or Clear history. They
             // are not in Settings any more, and a result for something that is not here is a lie
             // about where it lives. The no-results state deliberately says nothing else either.
@@ -2466,6 +2509,9 @@ internal data class RootRow(
 /** The settings that live inside a sub-screen, findable by their own names; each opens its screen. */
 @Composable
 private fun subScreenSearchEntries(open: (SettingsTab) -> Unit): List<SettingsSearchEntry> = listOf(
+        SettingsSearchEntry(stringResource(R.string.settings_group_content_metadata), stringResource(R.string.settings_skip_group), stringResource(R.string.settings_skip_part_description), OwnTVIcon.SKIP_NEXT, TileTone.SECONDARY) { open(SettingsTab.THEINTRODB) },
+        SettingsSearchEntry(stringResource(R.string.settings_group_content_metadata), stringResource(R.string.settings_skip_button_show), stringResource(R.string.settings_skip_group), OwnTVIcon.SKIP_NEXT, TileTone.SECONDARY) { open(SettingsTab.THEINTRODB) },
+        SettingsSearchEntry(stringResource(R.string.settings_group_content_metadata), stringResource(R.string.settings_theintrodb_account), stringResource(R.string.settings_skip_group), OwnTVIcon.PERSON, TileTone.SECONDARY) { open(SettingsTab.THEINTRODB) },
         SettingsSearchEntry(stringResource(R.string.settings_group_network), stringResource(R.string.dispatcharr_server_url), stringResource(R.string.dispatcharr_settings_title), OwnTVIcon.NETWORK, TileTone.SECONDARY) { open(SettingsTab.DISPATCHARR) },
         SettingsSearchEntry(stringResource(R.string.settings_group_network), stringResource(R.string.dispatcharr_api_key), stringResource(R.string.dispatcharr_settings_title), OwnTVIcon.NETWORK, TileTone.SECONDARY) { open(SettingsTab.DISPATCHARR) },
         SettingsSearchEntry(stringResource(R.string.settings_group_network), stringResource(R.string.dispatcharr_save), stringResource(R.string.dispatcharr_settings_title), OwnTVIcon.REFRESH, TileTone.SECONDARY) { open(SettingsTab.DISPATCHARR) },
