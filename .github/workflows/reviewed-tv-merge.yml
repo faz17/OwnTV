@@ -21,7 +21,7 @@ jobs:
         run: |
           set -euo pipefail
           git fetch origin integration/tv-5.2.3-dispatcharr
-          git checkout --detach 28ef6adf82b5e4ed32d59367e51f15aef8c02716
+          git checkout --detach 5ed915e180d574a09d9f6d507bd553ad874b2b56
       - uses: actions/checkout@v4
         with:
           repository: faz17/OwnTV_Core
@@ -81,6 +81,13 @@ jobs:
                 grep -E '(^e: |^error:|^Traceback|^AssertionError|^RuntimeError|^fatal:|^CONFLICT|^UNCLASSIFIED|^STALE|^New |^FAILURE:|^BUILD |blank line at EOF|^i18n literal inventory OK)' "$f" | head -n 150 || true
               fi
             done
+            python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          for path in glob.glob("/home/runner/work/OwnTV/OwnTV/OwnTV/app/build/test-results/testStandardDebugUnitTest/TEST-*.xml"):
+              for test in ET.parse(path).getroot().iter("testcase"):
+                  for failure in test.findall("failure"):
+                      print(test.attrib.get("name"), failure.attrib.get("message"))
+          PY
           } > .integration-review/build-summary.txt
           git add .integration-review/build-summary.txt
           git -c user.name="OwnTV integration" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Record TV integration validation run $GITHUB_RUN_ID"
