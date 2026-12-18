@@ -1,0 +1,5 @@
+Run 50301332974
+=== tv-i18n.log ===
+=== tv-build.log ===
+FAILURE: Build failed with an exception.
+BUILD FAILED in 3m 28s
