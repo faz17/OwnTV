@@ -46,7 +46,7 @@ class EpgSourcesViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     fun setAutoRefresh(source: EpgSource, refresh: EpgRefresh) {
-        viewModelScope.launch { settings.setEpgAutoRefresh(source.id, refresh) }
+        viewModelScope.launch { withContext(NonCancellable) { settings.setEpgAutoRefresh(source.id, refresh) } }
     }
 
     /** EPG sources whose own `<icon src>` logos replace the playlist's channel logos. */

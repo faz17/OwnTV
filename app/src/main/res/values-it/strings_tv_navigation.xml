@@ -10,4 +10,6 @@
     <string name="tv_live_auto_fullscreen">Schermo intero automatico Live TV</string>
     <string name="tv_live_auto_fullscreen_desc">Dopo l’ingresso in TV in diretta, apre il canale selezionato dopo un periodo di inattività.</string>
     <string name="tv_hud_reorder">Sposta comandi: frecce, OK per salvare, Indietro per annullare</string>
+    <string name="settings_reuse_last_profile">Utilizza l’ultimo profilo utilizzato</string>
+    <string name="settings_reuse_last_profile_description">All’avvio apre direttamente l’ultimo profilo selezionato. I profili protetti richiedono comunque il PIN.</string>
 </resources>

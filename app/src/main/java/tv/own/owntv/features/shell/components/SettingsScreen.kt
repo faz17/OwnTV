@@ -300,6 +300,7 @@ fun SettingsScreen(
     val autoFrameRateLive by settingsVm.autoFrameRateLive.collectAsStateWithLifecycle()
     val surroundMode by settingsVm.surroundMode.collectAsStateWithLifecycle()
     val autoPlayNext by settingsVm.autoPlayNext.collectAsStateWithLifecycle()
+    val reuseLastProfile by settingsVm.reuseLastProfile.collectAsStateWithLifecycle()
     val updateCheckOnStart by settingsVm.updateCheckOnStart.collectAsStateWithLifecycle()
     val includePrereleases by settingsVm.updateIncludePrereleases.collectAsStateWithLifecycle()
     val channelNumbers by settingsVm.directTune.collectAsStateWithLifecycle()
@@ -806,6 +807,12 @@ fun SettingsScreen(
             focus = startupRowFocus,
             onClick = { saveScroll(); dialogReturn = startupRowFocus; showStartup = true },
         ),
+        RootRow(
+            "reuse_last_profile", TileTone.SECONDARY, OwnTVIcon.PERSON,
+            title = stringResource(R.string.settings_reuse_last_profile), desc = stringResource(R.string.settings_reuse_last_profile_description),
+            value = SettingValue.Switch(reuseLastProfile),
+            onClick = { settingsVm.setReuseLastProfile(!reuseLastProfile) },
+        ),
         *autoStartRootRows(autoStart).toTypedArray(),
         *tv.own.owntv.features.settings.lock.settingsLockRootRows(settingsLock, settingsLockVm) { saveScroll(); dialogReturn = settingsLock.rowFocus }.toTypedArray(),
         RootRow(
@@ -1146,6 +1153,7 @@ fun SettingsScreen(
             *subScreenSearchEntries { t -> open(t) }.toTypedArray(),
             SettingsSearchEntry(stringResource(R.string.settings_group_app), stringResource(R.string.settings_app_startup), stringResource(R.string.settings_search_keywords_startup), OwnTVIcon.POWER, TileTone.SECONDARY,
                 chip = startupLabel(startupMode)) { saveScroll(); dialogReturn = searchFieldFocus; showStartup = true },
+            SettingsSearchEntry(stringResource(R.string.settings_group_app), stringResource(R.string.settings_reuse_last_profile), stringResource(R.string.settings_reuse_last_profile_description), OwnTVIcon.PERSON, TileTone.SECONDARY, showChevron = false) { settingsVm.setReuseLastProfile(!reuseLastProfile) },
             *autoStartSearchEntries(autoStart).toTypedArray(),
             *tv.own.owntv.features.settings.lock.settingsLockSearchEntries(settingsLock, settingsLockVm) { saveScroll(); dialogReturn = searchFieldFocus }.toTypedArray(),
             SettingsSearchEntry(stringResource(R.string.settings_group_app), stringResource(R.string.settings_check_updates), stringResource(R.string.settings_search_keywords_updates), OwnTVIcon.REFRESH, TileTone.PRIMARY,

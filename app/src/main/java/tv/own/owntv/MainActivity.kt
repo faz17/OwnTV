@@ -356,6 +356,12 @@ open class MainActivity : ComponentActivity() {
             LaunchedEffect(loadedProfileId != null) {
                 if (loadedProfileId != null) Perf.stamp("profile-id-loaded")
             }
+            val reuseLastProfile by refreshSettings.tvReuseLastProfile.collectAsStateWithLifecycle(initialValue = false)
+            val reuseEligible = reuseLastProfile && profilesLoaded && !switchProfileRequested && !addingProfile &&
+                loadedProfileId != null && profiles.any { it.id == loadedProfileId && it.pinHash == null }
+            LaunchedEffect(reuseEligible, loadedProfileId, authenticatedProfileId) {
+                if (reuseEligible && authenticatedProfileId != loadedProfileId) gateSession.authenticateProfile(loadedProfileId)
+            }
             val shouldShowProfileGate = profilesLoaded && tv.own.owntv.features.profiles.profileGateRequired(profiles)
             // Keep the pure launch policy in the actual composition path as well as in its unit
             // tests. The policy checks the Room list, active-id membership, and authentication as
@@ -487,7 +493,7 @@ open class MainActivity : ComponentActivity() {
                             // Run 2+ (or a single locked profile): "Who's watching?" — choose a profile or add one.
                             // Also opens when the sidebar avatar is single-clicked (switchProfileRequested),
                             // which is the only way to switch when there's a single unpinned profile.
-                            gateRequired && !authenticatedForActiveProfile -> ProfileGate(
+                            gateRequired && !authenticatedForActiveProfile && !reuseEligible -> ProfileGate(
                                 onEnter = { profileId -> gateSession.authenticateProfile(profileId) },
                                 onAddProfile = { gateSession.startAddingProfile() },
                                 modifier = Modifier.fillMaxSize(),

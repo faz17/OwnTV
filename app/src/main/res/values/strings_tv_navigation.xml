@@ -10,4 +10,6 @@
     <string name="tv_live_auto_fullscreen">Automatic live fullscreen</string>
     <string name="tv_live_auto_fullscreen_desc">After entering Live TV, open the focused channel after inactivity.</string>
     <string name="tv_hud_reorder">Move controls: arrows, OK to save, Back to cancel</string>
+    <string name="settings_reuse_last_profile">Use last profile</string>
+    <string name="settings_reuse_last_profile_description">Open the last selected profile at startup. PIN-protected profiles still require authentication.</string>
 </resources>

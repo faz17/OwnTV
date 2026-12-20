@@ -276,6 +276,7 @@ fun OwnTVShell(
     }
     var pendingNavEntry by remember { mutableStateOf<MainSection?>(null) }
     var autoLiveEntry by remember { mutableStateOf(false) }
+    var startupFullscreenChannel by remember { mutableStateOf<ChannelEntity?>(null) }
     val liveAutoDelay by settingsRepo.tvLiveFullscreenSeconds.collectAsStateWithLifecycle(0)
     val labelOverflow by settingsRepo.tvNavLabelOverflow.collectAsStateWithLifecycle(tv.own.owntv.core.settings.SettingsRepository.TvNavLabelOverflow.ELLIPSIS)
     var sportsEntry by remember { mutableStateOf<(() -> Boolean)?>(null) }
@@ -575,6 +576,7 @@ fun OwnTVShell(
                         if (toGuide) epgVm.focusPlayingOnLoad = true
                     }
                     onSelectSection(if (toGuide) MainSection.EPG else MainSection.LIVE_TV)
+                    if (resumeSettings.tvLiveFullscreenSeconds.first() > 0) startupFullscreenChannel = ch
                 }
             }
             // Open straight to Live TV on the Favorites folder, with focus landing inside the channel list
@@ -622,6 +624,22 @@ fun OwnTVShell(
         }
         tv.own.owntv.core.util.Perf.stamp("startup-settled")
         onStartupSettled()
+    }
+
+    LaunchedEffect(startupFullscreenChannel, selectedSection, playerMode, previewChannel?.id, liveAutoDelay) {
+        val channel = startupFullscreenChannel ?: return@LaunchedEffect
+        if (selectedSection != MainSection.EPG && selectedSection != MainSection.LIVE_TV || playerMode != PlayerMode.NONE) {
+            startupFullscreenChannel = null
+            return@LaunchedEffect
+        }
+        if (liveAutoDelay <= 0 || previewChannel?.id != channel.id) return@LaunchedEffect
+        kotlinx.coroutines.delay(liveAutoDelay * 1000L)
+        startupFullscreenChannel = null
+        if (playerMode == PlayerMode.NONE && previewChannel?.id == channel.id) {
+            zapSource = MainSection.LIVE_TV
+            liveVm.watchFullscreen(channel, emptyList())
+            if (!liveVm.externalPlayerOn.value) playerMode = PlayerMode.FULLSCREEN
+        }
     }
 
     // Movies/Series/Live load on first open via their reactive Paging flows — their indexed first page is

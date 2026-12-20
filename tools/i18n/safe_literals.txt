@@ -766,6 +766,7 @@
 2	technical	app/src/main/java/tv/own/owntv/features/shell/components/SettingsScreen.kt	animations
 2	technical	app/src/main/java/tv/own/owntv/features/shell/components/SettingsScreen.kt	app_icon
 1	technical	app/src/main/java/tv/own/owntv/features/shell/components/SettingsScreen.kt	app_startup
+1	technical	app/src/main/java/tv/own/owntv/features/shell/components/SettingsScreen.kt	reuse_last_profile
 2	protocol	app/src/main/java/tv/own/owntv/features/shell/components/SettingsScreen.kt	audio_back_keeps_playing
 4	file-path	app/src/main/java/tv/own/owntv/features/shell/components/SettingsScreen.kt	backgrounds
 2	technical	app/src/main/java/tv/own/owntv/features/shell/components/SettingsScreen.kt	bmp

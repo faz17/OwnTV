@@ -595,6 +595,9 @@ class SettingsViewModel(
         viewModelScope.launch { settings.setExternalPlayer(section, enabled) }
     }
 
+    val reuseLastProfile: StateFlow<Boolean> = settings.tvReuseLastProfile.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    fun setReuseLastProfile(enabled: Boolean) { viewModelScope.launch { settings.setTvReuseLastProfile(enabled) } }
+
     val updateCheckOnStart: StateFlow<Boolean> =
         settings.updateCheckOnStart.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
     fun setUpdateCheckOnStart(enabled: Boolean) { viewModelScope.launch { settings.setUpdateCheckOnStart(enabled) } }

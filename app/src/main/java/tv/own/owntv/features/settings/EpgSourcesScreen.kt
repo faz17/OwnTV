@@ -85,6 +85,7 @@ fun EpgSourcesScreen(onBack: () -> Unit, modifier: Modifier = Modifier, startOnA
             initial = editing,
             initialAutoRefresh = editing?.let { autoRefreshMap[it.id] } ?: EpgRefresh.OFF,
             initialUseLogos = editing?.let { it.id in useLogosIds } ?: false,
+            onAutoRefreshChanged = { refresh -> editing?.let { vm.setAutoRefresh(it, refresh) } },
             loadPlaylistOptions = { vm.playlistEpgOptions() },
             onSave = { name, url, ua, autoRefresh, useLogos ->
                 val e = editing
