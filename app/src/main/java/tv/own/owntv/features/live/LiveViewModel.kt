@@ -331,7 +331,7 @@ class LiveViewModel(
                 if (!earlier || repairAttempted) {
                     if (!order.advance()) {
                         if (earlier) {
-                            stop()
+                            live.stop()
                             android.widget.Toast.makeText(appContext, R.string.dispatcharr_switch_error, android.widget.Toast.LENGTH_SHORT).show()
                             return
                         }
