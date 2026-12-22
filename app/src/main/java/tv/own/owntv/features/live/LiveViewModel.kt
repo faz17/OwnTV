@@ -160,6 +160,201 @@ class LiveViewModel(
     fun dispatcharrDvrApi(): DispatcharrApi? = dispatcharrStore.connection.value?.let {
         DispatcharrApi(dvrHttp, it.origin, it.apiKey)
     }
+    private val manualHasStream: Boolean get() = if (liveOnExo.value) previewEngine.currentUrl != null else player.hasActiveStream
+
+    private var manualSwitchJob: kotlinx.coroutines.Job? = null
+
+    private fun cancelManualSourceSwitch() {
+        manualSwitchJob?.cancel()
+        manualSwitchJob = null
+    }
+
+    private fun isManualSwitchCurrent(channel: ChannelEntity): Boolean =
+        playingChannel?.id == channel.id && !_catchupActive.value && !timeshift.isRewound &&
+            (liveOnExo.value || player.hasActiveStream)
+
+    private fun mayTryNextSource(error: Exception): Boolean {
+        val code = (error as? DispatcharrApi.ApiFailure)?.statusCode
+        return code != 401 && code != 403 && code != 429
+    }
+
+    /** The source picker starts a session; normal live viewing keeps the normal Core ladder. */
+    suspend fun switchDispatcharrSource(
+        channel: ChannelEntity,
+        streamId: Int,
+        waitForActive: Boolean = false,
+    ) {
+        val api = requireNotNull(dispatcharrDvrApi())
+        val sources = api.sourceCatalogue(channel.streamUrl)
+        val order = ManualSourceOrder(sources.streams.map { it.id }, streamId)
+        if (waitForActive) {
+            kotlinx.coroutines.withTimeout(12_000) {
+                while (!isManualSwitchCurrent(channel) || !manualHasStream) {
+                    kotlinx.coroutines.delay(80)
+                }
+            }
+        }
+        check(isManualSwitchCurrent(channel))
+        cancelManualSourceSwitch()
+        val accepted = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val job = viewModelScope.launch {
+            try {
+                var first = true
+                while (isManualSwitchCurrent(channel)) {
+                    try {
+                        switchAndRefresh(api, channel, order, waitForActive && first) {
+                            accepted.complete(Unit)
+                        }
+                        break
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        if (!mayTryNextSource(error) || !order.advance()) throw error
+                    }
+                    first = false
+                }
+                if (!accepted.isCompleted) throw java.io.IOException("Channel changed")
+                monitorManualSource(api, channel, order)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                accepted.completeExceptionally(cancelled)
+                throw cancelled
+            } catch (error: Exception) {
+                if (!accepted.completeExceptionally(error) && isManualSwitchCurrent(channel)) {
+                    android.widget.Toast.makeText(
+                        appContext, R.string.dispatcharr_switch_error, android.widget.Toast.LENGTH_SHORT,
+                    ).show()
+                }
+                android.util.Log.w("OwnTV.TvSwitch", "switch session ended: ${error.javaClass.simpleName}")
+            }
+        }
+        manualSwitchJob = job
+        try {
+            accepted.await()
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            job.cancel()
+            throw cancelled
+        }
+    }
+
+    private suspend fun switchAndRefresh(
+        api: DispatcharrApi,
+        channel: ChannelEntity,
+        order: ManualSourceOrder,
+        waitForActive: Boolean = false,
+        onAccepted: () -> Unit = {},
+    ) {
+        val started = android.os.SystemClock.elapsedRealtime()
+        val target = order.current
+        // sourceCatalogue validated the exact configured server. No redirects to an upstream.
+        val path = java.net.URI(channel.streamUrl).path.orEmpty()
+        val rawTs = path.endsWith(".ts", ignoreCase = true) || path.startsWith("/proxy/ts/stream/")
+        val bridge = if (rawTs && manualHasStream) DispatcharrSwitchBridge(dvrHttp, channel.streamUrl) else null
+        try {
+            val before = api.observedProxyStatus(channel.streamUrl)
+            api.switch(channel.streamUrl, target, waitForActive)
+            onAccepted()
+            val ready = kotlinx.coroutines.withTimeoutOrNull(12_000) {
+                while (isManualSwitchCurrent(channel)) {
+                    val status = api.observedProxyStatus(channel.streamUrl)
+                    if (status != null &&
+                        (status.streamId == order.current || order.observeForward(status.streamId)) &&
+                        status.readyAfter(before, order.current)) return@withTimeoutOrNull true
+                    kotlinx.coroutines.delay(200)
+                }
+                false
+            } == true
+            if (!ready) throw DispatcharrApi.ApiFailure(DispatcharrApi.ApiStage.STATUS, null)
+            check(isManualSwitchCurrent(channel))
+            val bridgeReady = bridge != null &&
+                (kotlinx.coroutines.withTimeoutOrNull(450) { bridge.ready.await() } == true) && bridge.isActive
+            if (bridgeReady && (liveOnExo.value || player.isLiveContent) && isManualSwitchCurrent(channel)) {
+                // Use the ordinary channel tune, including its engine routing and recovery ladder.
+                val source = getSource(channel.sourceId)
+                check(isManualSwitchCurrent(channel))
+                live.launch { start(channel, source, forceRetune = true) }.join()
+                check(isManualSwitchCurrent(channel))
+                onAccepted()
+                android.util.Log.i("OwnTV.TvSwitch", "reload source=${order.current} elapsedMs=${android.os.SystemClock.elapsedRealtime() - started}")
+                kotlinx.coroutines.delay(400)
+                kotlinx.coroutines.withTimeoutOrNull(3500) {
+                    while (isManualSwitchCurrent(channel) && !(if (liveOnExo.value) previewEngine.isPlaying.value else player.isPlaying.value)) {
+                        kotlinx.coroutines.delay(80)
+                    }
+                }
+            } else {
+                // A server can reject the second client. Keep the original connection in that case.
+                onAccepted()
+                android.util.Log.i("OwnTV.TvSwitch", "in-place source=${order.current} elapsedMs=${android.os.SystemClock.elapsedRealtime() - started}")
+            }
+        } finally {
+            bridge?.close()
+        }
+    }
+
+    private suspend fun monitorManualSource(
+        api: DispatcharrApi,
+        channel: ChannelEntity,
+        order: ManualSourceOrder,
+    ) {
+        var recentInterruption = 0L
+        var repairAttempted = false
+        while (isManualSwitchCurrent(channel) && (liveOnExo.value || player.isLiveContent)) {
+            kotlinx.coroutines.delay(750)
+            if (!isManualSwitchCurrent(channel)) return
+            val now = android.os.SystemClock.elapsedRealtime()
+            // Let the native tune controller handle buffering and decoder/engine recovery.
+            val failed = (if (liveOnExo.value) previewEngine.error.value else player.error.value) != null
+            if (failed || (if (liveOnExo.value) previewEngine.buffering.value else player.buffering.value)) recentInterruption = now
+            val observed = try {
+                api.observedStreamId(channel.streamUrl)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                if (!mayTryNextSource(error)) throw error
+                continue
+            }
+            if (!isManualSwitchCurrent(channel)) return
+            if (observed == null) {
+                recentInterruption = now
+                continue
+            }
+            if (order.observeForward(observed)) {
+                repairAttempted = false
+                continue
+            }
+            val earlier = order.isEarlier(observed)
+            if (earlier && (recentInterruption == 0L || now - recentInterruption > 15_000)) {
+                // A healthy external manual change is not a local failure: do not fight it.
+                return
+            }
+            if (earlier || failed) {
+                if (!earlier || repairAttempted) {
+                    if (!order.advance()) {
+                        if (earlier) {
+                            stop()
+                            android.widget.Toast.makeText(appContext, R.string.dispatcharr_switch_error, android.widget.Toast.LENGTH_SHORT).show()
+                            return
+                        }
+                        continue
+                    }
+                }
+                repairAttempted = true
+                while (isManualSwitchCurrent(channel)) {
+                    try {
+                        switchAndRefresh(api, channel, order)
+                        break
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        if (!mayTryNextSource(error) || !order.advance()) throw error
+                    }
+                }
+            } else if (observed == order.current && !failed) {
+                repairAttempted = false
+            }
+        }
+    }
+
     fun dispatcharrOrigin(): String? = dispatcharrStore.connection.value?.origin
 
     private fun recorderFor(channel: ChannelEntity): DispatcharrApi {
@@ -1261,6 +1456,7 @@ class LiveViewModel(
     }
 
     override fun onCleared() {
+        cancelManualSourceSwitch()
         if (engines.liveTuner === live) engines.liveTuner = null
     }
 
@@ -1271,6 +1467,7 @@ class LiveViewModel(
 
     /** In-pane preview playback (no history) — triggered by the UI after the focus settles. */
     fun playPreview(channel: ChannelEntity) {
+        cancelManualSourceSwitch()
         if (channel.sourceId !in ctx.value.sourceIds) return
         // A docked live player owns the audio and stream. Never start a muted preview
         // behind it when browsing returns to the Live TV list.
@@ -1530,6 +1727,7 @@ class LiveViewModel(
      *  pane may re-take the engine (and re-apply the preview mute) on the next focus. Keeps the stream
      *  playing (no stop) — just clears the flag so [playPreview] works again. */
     fun onFullscreenExited() {
+        cancelManualSourceSwitch()
         live.detach() // the stream stays; its watchers and the give-up alarm stand down
         // Leaving full-screen ends the rewind: the archive stream is torn down with the player, and the
         // 1 Hz "behind live" ticker would otherwise keep running against nothing for the rest of the session.
@@ -1542,6 +1740,7 @@ class LiveViewModel(
     }
 
     fun clearLiveOnExo() {
+        cancelManualSourceSwitch()
         // A live tune still in flight would otherwise start over whatever takes mpv now.
         live.cancelTune()
         live.releaseForArchive()
@@ -1665,6 +1864,7 @@ class LiveViewModel(
      * costs at most two opens — the first step and the channel the user stops on.
      */
     private fun zapTo(channel: ChannelEntity) {
+        cancelManualSourceSwitch()
         tuned(channel)
         val now = android.os.SystemClock.elapsedRealtime()
         val delayMs = zapTuneDelayMs(lastZapPressMs, now)
@@ -1887,6 +2087,7 @@ class LiveViewModel(
     }
 
     private fun startTune(channel: ChannelEntity, forceInternal: Boolean = false) {
+        cancelManualSourceSwitch()
         zapList.cancelPendingRebuild()
         // A deliberate pick supersedes a CH+/- step still waiting out its delay — otherwise the deferred
         // tune would land half a second later and drag the user off the channel they just chose.
@@ -2317,6 +2518,7 @@ class LiveViewModel(
     }
 
     fun stopPreview() {
+        cancelManualSourceSwitch()
         live.stop() // both engines, every watcher and the give-up alarm, and the reconnect link
         _previewChannel.value = null
         _paneChannel.value = null

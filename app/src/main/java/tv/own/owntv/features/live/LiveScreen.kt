@@ -1122,7 +1122,7 @@ fun LiveScreen(
                 load = { api.sourcesFor(channel.streamUrl) },
                 onPick = { streamId ->
                     vm.watchFromSource(channel)
-                    api.switch(channel.streamUrl, streamId, waitForActive = true)
+                    vm.switchDispatcharrSource(channel, streamId, waitForActive = true)
                     sourcePickerFor = null
                     onFullscreen()
                 },
