@@ -97,17 +97,17 @@ jobs:
             echo "TV_SIGNING_READY=true" >> "$GITHUB_ENV"
           fi
 
-      # Publish the opt-in updater once as a stable upgrade; subsequent pushes remain previews.
+      # Publish the stable build once, then resume previews.
       - name: Select release channel and version
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          if gh release view v6.0.5 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            VERSION_NAME="6.0.6-preview.${GITHUB_RUN_NUMBER}"
+          if gh release view v6.0.6 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            VERSION_NAME="6.0.7-preview.${GITHUB_RUN_NUMBER}"
             RELEASE_IS_PREVIEW=true
           else
-            VERSION_NAME="6.0.5"
+            VERSION_NAME="6.0.6"
             RELEASE_IS_PREVIEW=false
           fi
           echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
@@ -352,3 +352,4 @@ jobs:
             OwnTV_Core/player-core/build/reports/tests/**
             OwnTV/app/build/reports/**
           if-no-files-found: ignore
+e
