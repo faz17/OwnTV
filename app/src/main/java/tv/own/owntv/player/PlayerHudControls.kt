@@ -69,7 +69,6 @@ import tv.own.owntv.ui.stage.StageSurface
 import tv.own.owntv.ui.components.OwnTVIcon
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.focusProperties
 import tv.own.owntv.ui.theme.animationsOn
 import tv.own.owntv.ui.theme.ownTvTween
 import tv.own.owntv.ui.format.localizedDecimal
@@ -89,6 +88,8 @@ internal fun formatTime(ms: Long): String = tv.own.owntv.ui.components.formatTim
 internal fun mmss(sec: Int): String = tv.own.owntv.ui.components.formatTimestamp(sec * 1000L)
 
 // ---------------- Buttons ----------------
+
+internal val LocalHudMoveAction = androidx.compose.runtime.staticCompositionLocalOf<(() -> Unit)?> { null }
 
 /** Focus on the player's chrome: the accent that reads over video, ringed in [ring]. */
 @Composable
@@ -224,6 +225,7 @@ internal fun GoLivePill(enabled: Boolean, onClick: () -> Unit) {
     if (!enabled) return
     StageSurface(
         onClick = onClick,
+        onLongClick = LocalHudMoveAction.current,
         radius = 12.dp,
         modifier = Modifier.width(GO_LIVE_SLOT_DP.dp).heightIn(min = 44.dp),
         focusStyle = StageFocus.FILLED,
@@ -284,8 +286,9 @@ private const val TOOL_LABEL_MAX_DP = 132
 internal fun SpeedButton(label: String, active: Boolean, toolLabel: String, onClick: () -> Unit) {
     StageSurface(
         onClick = onClick,
+        onLongClick = LocalHudMoveAction.current,
         radius = 12.dp,
-        modifier = Modifier.heightIn(min = 44.dp),
+        modifier = Modifier.heightIn(min = tv.own.owntv.ui.theme.LocalTvReadabilityProfile.current.controlDp.dp),
         // Focus as light: the accent rim, a wash of it and a soft glow, all from the accent that reads over video.
         focusStyle = StageFocus.FX,
         accent = hudFocus(ring = hudAccent),
@@ -295,9 +298,9 @@ internal fun SpeedButton(label: String, active: Boolean, toolLabel: String, onCl
         // rewind/forward buttons, and "1.0x" already says everything the button does. Focused, the
         // word "Speed" joins it so the rate is not the only thing naming the button.
         val tint = if (active) hudAccent else if (focused) hudInk else hudInk.copy(alpha = 0.78f)
-        Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.widthIn(max = 86.dp).padding(horizontal = 3.dp, vertical = 3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(label, style = tv.own.owntv.ui.theme.stageText(25, 600), color = tint, fontWeight = FontWeight.SemiBold)
-            ExpandingLabel(focused, toolLabel, value = null, tint = tint)
+            ToolCaption(toolLabel, tint)
         }
     }
 }
@@ -315,24 +318,21 @@ internal fun formatSpeed(speed: Double): String = if (speed == 1.0) {
 internal fun EngineToggle(label: String, active: Boolean, toolLabel: String, onClick: () -> Unit) {
     StageSurface(
         onClick = onClick,
+        onLongClick = LocalHudMoveAction.current,
         radius = 12.dp,
-        modifier = Modifier.heightIn(min = 44.dp),
+        modifier = Modifier.heightIn(min = tv.own.owntv.ui.theme.LocalTvReadabilityProfile.current.controlDp.dp),
         // Focus as light: the accent rim, a wash of it and a soft glow, all from the accent that reads over video.
         focusStyle = StageFocus.FX,
         accent = hudFocus(ring = hudAccent),
         contentAlignment = Alignment.Center,
     ) { focused ->
-        Row(
-            Modifier.padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
+        Column(Modifier.widthIn(max = 86.dp).padding(horizontal = 3.dp, vertical = 3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             val tint = if (active) hudAccent else if (focused) hudInk else hudInk.copy(alpha = 0.78f)
-            OwnTVIcon(OwnTVIcon.SWAP, tint = tint, filled = true, modifier = Modifier.size(16.dp))
-            // The engine name stays the value; focus adds the word for the thing it switches, so the
-            // pill reads "EXO Player" rather than leaving MPV/EXO to be guessed at.
-            Text(label, style = tv.own.owntv.ui.theme.stageText(25, 600), color = tint, fontWeight = FontWeight.SemiBold)
-            ExpandingLabel(focused, toolLabel, value = null, tint = tint)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                OwnTVIcon(OwnTVIcon.SWAP, tint = tint, filled = true, modifier = Modifier.size(16.dp))
+                Text(label, style = tv.own.owntv.ui.theme.stageText(25, 600), color = tint, fontWeight = FontWeight.SemiBold)
+            }
+            ToolCaption(toolLabel, tint)
         }
     }
 }
@@ -350,27 +350,30 @@ internal fun CtrlButton(
     value: String? = null,
     // OK held. Null = a hold is a press.
     onLongClick: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     StageSurface(
         onClick = onClick,
-        onLongClick = onLongClick,
+        onLongClick = LocalHudMoveAction.current ?: onLongClick,
         radius = 12.dp,
-        // A square 44 dp while collapsed; focus lets it grow sideways to fit its label.
-        modifier = Modifier.height(44.dp).widthIn(min = 44.dp),
+        modifier = modifier.widthIn(min = 44.dp, max = 86.dp)
+            .heightIn(min = tv.own.owntv.ui.theme.LocalTvReadabilityProfile.current.controlDp.dp),
         // Focus as light: the accent rim, a wash of it and a soft glow, all from the accent that reads over video.
         focusStyle = StageFocus.FX,
         accent = hudFocus(ring = hudAccent),
         contentAlignment = Alignment.Center,
     ) { focused ->
-        val pad by animateDpAsState(if (focused) 12.dp else 0.dp, ownTvTween(140), label = "toolPadding")
         val tint = if (active) activeTint else if (focused) hudInk else hudInk.copy(alpha = 0.78f)
-        Row(Modifier.padding(horizontal = pad), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.padding(horizontal = 3.dp, vertical = 3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(contentAlignment = Alignment.Center) {
-                OwnTVIcon(icon, tint = tint, filled = true, modifier = Modifier.size(22.dp))
+                OwnTVIcon(icon, tint = tint, filled = true, modifier = Modifier.size(
+                    if (tv.own.owntv.ui.theme.LocalTvReadabilityProfile.current ==
+                        tv.own.owntv.ui.theme.TvReadabilityProfile.STANDARD) 22.dp else 28.dp
+                ))
                 // Collapsed, the count sits on the icon's corner; expanded it moves inline after the
                 // label instead, where it no longer covers a third of the glyph.
-                if (badge != null && !focused) {
+                if (badge != null) {
                     Box(
                         Modifier.align(Alignment.TopEnd).size(15.dp).clip(CircleShape).background(hudAccent),
                         contentAlignment = Alignment.Center,
@@ -379,9 +382,16 @@ internal fun CtrlButton(
                     }
                 }
             }
-            ExpandingLabel(focused, label, value ?: badge?.let { stringResource(R.string.common_number_grouped, it) }, tint)
+            ToolCaption(label, tint)
+            if (focused && value != null) ToolCaption(value, tint)
         }
     }
+}
+
+@Composable
+private fun ToolCaption(label: String, tint: Color) {
+    Text(label, style = tv.own.owntv.ui.theme.stageText(16, 600), color = tint,
+        maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
 // ---------------- Seekbar ----------------
@@ -398,11 +408,7 @@ private fun BoxScope.Playhead(frac: Float) {
 }
 
 @Composable
-internal fun SeekBar(
-    positionMs: Long, durationMs: Long, bufferedMs: Long, stepMs: Long, onSeek: (Long) -> Unit, focusRequester: FocusRequester? = null,
-    /** Where Up goes from the bar: the skip button sits above its right end, out of the way of focus search. */
-    upFocus: FocusRequester? = null,
-) {
+internal fun SeekBar(positionMs: Long, durationMs: Long, bufferedMs: Long, stepMs: Long, onSeek: (Long) -> Unit, focusRequester: FocusRequester? = null) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     val frac = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
@@ -413,7 +419,6 @@ internal fun SeekBar(
     Box(
         modifier = Modifier.fillMaxWidth().height(24.dp)
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
-            .then(if (upFocus != null) Modifier.focusProperties { up = upFocus } else Modifier)
             .onKeyEvent { e ->
                 // Physical by design: left rewinds and right advances media time in every locale.
                 if (e.type == KeyEventType.KeyDown) when (e.key) {

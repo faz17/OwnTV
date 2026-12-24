@@ -38,6 +38,7 @@ internal fun EpgSourceForm(
     initial: EpgSource?,
     initialAutoRefresh: EpgRefresh,
     initialUseLogos: Boolean,
+    onAutoRefreshChanged: (EpgRefresh) -> Unit = {},
     loadPlaylistOptions: suspend () -> List<EpgSourcesViewModel.PlaylistEpg>,
     onSave: (name: String, url: String, userAgent: String?, autoRefresh: EpgRefresh, useLogos: Boolean) -> Unit,
     onCancel: () -> Unit,
@@ -170,7 +171,10 @@ internal fun EpgSourceForm(
                 val mode = runCatching { EpgAutoRefresh.valueOf(value) }.getOrDefault(EpgAutoRefresh.OFF)
                 showAutoRefreshPicker = false
                 // "Every N days" needs the N, so it opens the same stepper the playlist picker uses.
-                if (mode == EpgAutoRefresh.MANUAL) showManualDays = true else autoRefresh = EpgRefresh(mode)
+                if (mode == EpgAutoRefresh.MANUAL) showManualDays = true else {
+                    autoRefresh = EpgRefresh(mode)
+                    onAutoRefreshChanged(autoRefresh)
+                }
             },
             onDismiss = { showAutoRefreshPicker = false },
         )
@@ -183,7 +187,7 @@ internal fun EpgSourceForm(
             minDays = PlaylistRefresh.MIN_MANUAL_DAYS,
             maxDays = PlaylistRefresh.MAX_MANUAL_DAYS,
             label = { days -> pluralStringResource(R.plurals.settings_sources_refresh_days, days, days) },
-            onConfirm = { autoRefresh = EpgRefresh(EpgAutoRefresh.MANUAL, it); showManualDays = false },
+            onConfirm = { autoRefresh = EpgRefresh(EpgAutoRefresh.MANUAL, it); onAutoRefreshChanged(autoRefresh); showManualDays = false },
             onDismiss = { showManualDays = false },
         )
     }

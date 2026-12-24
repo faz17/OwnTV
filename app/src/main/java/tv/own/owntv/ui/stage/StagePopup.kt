@@ -189,6 +189,7 @@ private fun StagePopupHeading(title: String?, eyebrow: String?, accent: Boolean,
  * muted line, then an optional accent [value] with ›; 76 high with a line, 62 without; focused = FX.
  */
 @Composable
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 fun StagePopupOption(
     title: String,
     onClick: () -> Unit,
@@ -202,13 +203,14 @@ fun StagePopupOption(
     /** The title in accent while idle: the chosen row of a list without radios. */
     chosen: Boolean = false,
     leading: (@Composable RowScope.(focused: Boolean) -> Unit)? = null,
+    badges: List<String> = emptyList(),
     trailing: (@Composable RowScope.(focused: Boolean) -> Unit)? = null,
 ) {
     val a = stageAccent
     StageSurface(
         onClick = onClick,
         radius = 18.mpx,
-        modifier = modifier.fillMaxWidth().heightIn(min = if (subtitle != null) 76.mpx else 62.mpx).alpha(if (enabled) 1f else 0.45f),
+        modifier = modifier.fillMaxWidth().heightIn(min = if (subtitle != null || badges.isNotEmpty()) 76.mpx else 62.mpx).alpha(if (enabled) 1f else 0.45f),
         focusStyle = StageFocus.FX,
         enabled = enabled,
         onLongClick = onLongClick,
@@ -229,6 +231,15 @@ fun StagePopupOption(
                     },
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
+                if (badges.isNotEmpty()) {
+                    androidx.compose.foundation.layout.FlowRow(
+                        modifier = Modifier.padding(top = 4.mpx),
+                        horizontalArrangement = Arrangement.spacedBy(6.mpx),
+                        verticalArrangement = Arrangement.spacedBy(4.mpx),
+                    ) {
+                        badges.forEach { StageTag(it) }
+                    }
+                }
                 if (subtitle != null) {
                     Text(subtitle, style = stageText(15, 500), color = StageColors.Muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }

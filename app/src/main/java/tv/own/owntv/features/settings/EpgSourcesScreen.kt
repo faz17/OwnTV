@@ -4,7 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -44,7 +43,7 @@ fun EpgSourcesScreen(onBack: () -> Unit, modifier: Modifier = Modifier, startOnA
     // the nearest neighbour, else the first row, else "Add EPG". Without this the old code always
     // refocused the "Add EPG" button, which is why focus escaped the menu.
     var contextId by remember { mutableStateOf<Long?>(null) }
-    var contextIndex by remember { mutableIntStateOf(-1) }
+    var contextIndex by remember { mutableStateOf(-1) }
     val contextFocus = remember { FocusRequester() }
     val firstRowFocus = remember { FocusRequester() }
 
@@ -86,11 +85,12 @@ fun EpgSourcesScreen(onBack: () -> Unit, modifier: Modifier = Modifier, startOnA
             initial = editing,
             initialAutoRefresh = editing?.let { autoRefreshMap[it.id] } ?: EpgRefresh.OFF,
             initialUseLogos = editing?.let { it.id in useLogosIds } ?: false,
+            onAutoRefreshChanged = { refresh -> editing?.let { vm.setAutoRefresh(it, refresh) } },
             loadPlaylistOptions = { vm.playlistEpgOptions() },
             onSave = { name, url, ua, autoRefresh, useLogos ->
                 val e = editing
                 if (e == null) vm.add(name, url, ua, autoRefresh, useLogos)
-                else { vm.update(e, name, url, ua); vm.setAutoRefresh(e, autoRefresh); vm.setUseLogos(e, useLogos) }
+                else vm.update(e, name, url, ua, autoRefresh, useLogos)
                 adding = false; editing = null
             },
             onCancel = { adding = false; editing = null },

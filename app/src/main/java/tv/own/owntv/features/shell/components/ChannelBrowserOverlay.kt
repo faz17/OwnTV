@@ -72,13 +72,13 @@ fun ChannelBrowserOverlay(
     onFocusChannel: (ChannelEntity) -> Unit,
     onWatch: (ChannelEntity) -> Unit,
     onDismiss: () -> Unit,
+    onOpenMore: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     nowProgrammes: Map<Long, XtEpgEntry> = emptyMap(),
     nowPlaying: Map<Long, String> = emptyMap(),
     favoriteIds: Set<Long> = emptySet(),
     playlistMarks: Map<Long, PlaylistMark> = emptyMap(),
     showNumbers: Boolean = true,
-    onMinute: (List<ChannelEntity>) -> Unit = {},
 ) {
     val layoutDirection = LocalLayoutDirection.current
     val (entries, groupsHeading) = liveCategoryEntries(railItems, railCounts)
@@ -136,7 +136,7 @@ fun ChannelBrowserOverlay(
                         if (typing || e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                         when (e.key.horizontalDirection(layoutDirection)) {
                             // Nothing lies beyond the categories: Back is the way out.
-                            HorizontalDirection.START -> true
+                            HorizontalDirection.START -> { onOpenMore?.invoke(); true }
                             HorizontalDirection.END -> { runCatching { channelFocus.requestFocus() }; true }
                             else -> false
                         }
@@ -169,7 +169,6 @@ fun ChannelBrowserOverlay(
                 focusTarget = channelFocus,
                 autoFocus = false,
                 onFocusChannel = onFocusChannel,
-                onMinute = onMinute,
                 modifier = Modifier
                     .weight(1f, fill = false)
                     .widthIn(min = 560.mpx, max = 720.mpx)
