@@ -444,10 +444,18 @@ internal fun SourcesDialog(sources: HudSources, onDismiss: () -> Unit) {
                 remoteStreams != null -> items(remoteStreams.streams.size) { index ->
                     val source = remoteStreams.streams[index]
                     val active = source.id == remoteStreams.activeStreamId
+                    val quality = remember(source.streamStats) { sourceQuality(source.streamStats) }
+                    val provider = source.providerAccountName?.takeIf { it.isNotBlank() }
+                        ?: source.providerAccountId?.let { stringResource(R.string.dispatcharr_provider, it) }
                     tv.own.owntv.ui.stage.StagePopupOption(
                         title = source.name,
-                        subtitle = source.providerAccountName
-                            ?: source.providerAccountId?.let { stringResource(R.string.dispatcharr_provider, it) },
+                        badges = listOfNotNull(
+                            provider,
+                            quality?.resolution,
+                            quality?.fps?.let { stringResource(R.string.dispatcharr_source_fps, it) },
+                            quality?.codec,
+                            quality?.kbps?.let { stringResource(R.string.dispatcharr_source_kbps, it) },
+                        ),
                         value = when {
                             switchingStreamId == source.id -> stringResource(R.string.dispatcharr_switching)
                             active -> stringResource(R.string.dispatcharr_active)
