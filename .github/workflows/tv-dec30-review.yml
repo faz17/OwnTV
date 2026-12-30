@@ -1,0 +1,45 @@
+name: TV Dec 30 integration review
+on:
+  push:
+    branches: [integration/tv-dec30-review]
+permissions:
+  contents: write
+jobs:
+  merge:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Merge pinned official revision into customized TV
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "OwnTV integration"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch https://github.com/ahXN00/OwnTV.git main
+          official=39625dc561374eb512d28ae670336dac30db7e72
+          git checkout --detach 97ff14101c043fe07bbb4db090d5f27a7e51b010
+          git config merge.conflictStyle diff3
+          mkdir -p "$RUNNER_TEMP/review"
+          if git merge --no-ff --no-commit "$official" > "$RUNNER_TEMP/review/merge.log" 2>&1; then
+            git commit -m "Merge official Dec 30 TV into customized branch"
+            git push origin HEAD:refs/heads/integration/tv-dec30-merged
+          else
+            git diff --name-only --diff-filter=U > "$RUNNER_TEMP/review/conflicts.txt"
+            git diff --cc > "$RUNNER_TEMP/review/conflicts.diff"
+            git ls-files -u > "$RUNNER_TEMP/review/stages.txt"
+            cat "$RUNNER_TEMP/review/conflicts.txt"
+            git merge --abort
+            git checkout --detach "$GITHUB_SHA"
+            mkdir -p .integration-review/dec30
+            cp "$RUNNER_TEMP/review/"* .integration-review/dec30/
+            git add .integration-review/dec30
+            git commit -m "Record TV Dec 30 merge conflicts for review"
+            git push origin HEAD:refs/heads/integration/tv-dec30-conflicts
+          fi
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: tv-merge-review
+          path: ${{ runner.temp }}/review
