@@ -1,0 +1,48 @@
+Auto-merging .github/workflows/android.yml
+Auto-merging .github/workflows/pr-checklist.yml
+Auto-merging README.md
+Auto-merging app/build.gradle.kts
+Auto-merging app/src/main/AndroidManifest.xml
+Auto-merging app/src/main/java/tv/own/owntv/MainActivity.kt
+CONFLICT (content): Merge conflict in app/src/main/java/tv/own/owntv/MainActivity.kt
+Auto-merging app/src/main/java/tv/own/owntv/OwnTVApp.kt
+CONFLICT (content): Merge conflict in app/src/main/java/tv/own/owntv/OwnTVApp.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/epg/EpgScreen.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/epg/EpgViewModel.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/epg/GuideStage.kt
+CONFLICT (content): Merge conflict in app/src/main/java/tv/own/owntv/features/epg/GuideStage.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/home/HomeScreen.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/live/LiveScreen.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/live/LiveStage.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt
+CONFLICT (content): Merge conflict in app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/more/MorePages.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/more/MoreScreen.kt
+CONFLICT (content): Merge conflict in app/src/main/java/tv/own/owntv/features/more/MoreScreen.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/multiview/MultiviewScreen.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/profiles/ProfileComponents.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/settings/EpgSourceForm.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/settings/PanelWidthSettingsScreen.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/settings/SettingsStage.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/settings/SettingsViewModel.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/setup/SetupWizard.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/shell/OwnTVShell.kt
+CONFLICT (content): Merge conflict in app/src/main/java/tv/own/owntv/features/shell/OwnTVShell.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/shell/components/ChannelBrowserOverlay.kt
+CONFLICT (content): Merge conflict in app/src/main/java/tv/own/owntv/features/shell/components/ChannelBrowserOverlay.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/shell/components/ChannelListOverlay.kt
+CONFLICT (content): Merge conflict in app/src/main/java/tv/own/owntv/features/shell/components/ChannelListOverlay.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/shell/components/SettingsScreen.kt
+CONFLICT (content): Merge conflict in app/src/main/java/tv/own/owntv/features/shell/components/SettingsScreen.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/sports/SportsSettingsScreen.kt
+Auto-merging app/src/main/java/tv/own/owntv/player/PlayerChannelKeys.kt
+CONFLICT (content): Merge conflict in app/src/main/java/tv/own/owntv/player/PlayerChannelKeys.kt
+Auto-merging app/src/main/java/tv/own/owntv/player/PlayerHud.kt
+Auto-merging app/src/main/java/tv/own/owntv/player/PlayerHudChrome.kt
+Auto-merging app/src/main/java/tv/own/owntv/player/PlayerHudControls.kt
+CONFLICT (content): Merge conflict in app/src/main/java/tv/own/owntv/player/PlayerHudControls.kt
+Auto-merging app/src/test/java/tv/own/owntv/player/PlayerChannelKeysTest.kt
+CONFLICT (content): Merge conflict in app/src/test/java/tv/own/owntv/player/PlayerChannelKeysTest.kt
+Auto-merging tools/i18n/safe_literals.txt
+CONFLICT (content): Merge conflict in tools/i18n/safe_literals.txt
+Automatic merge failed; fix conflicts and then commit the result.
