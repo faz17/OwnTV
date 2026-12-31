@@ -10,7 +10,3 @@ fun zapDirection(up: Boolean, options: PlayerRemoteOptions): Int = if (up != opt
 
 /** Fire TV D-pad navigation follows the on-screen list: Down = next (+1), Up = previous (-1). */
 fun dpadZapDirection(up: Boolean): Int = if (up) -1 else 1
-
-/** Whether number keys type a channel number: the Channel numbers setting and "Number keys tune channels" both on. */
-fun numberKeysTune(channelNumbersOn: Boolean, options: PlayerRemoteOptions): Boolean =
-    channelNumbersOn && options.numberKeysTune

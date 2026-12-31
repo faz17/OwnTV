@@ -381,6 +381,7 @@ internal fun guideProgrammeActions(
                 remote != null -> R.string.common_cancel
                 status == tv.own.owntv.core.model.RecordingStatus.RECORDING -> R.string.recording_stop
                 status == tv.own.owntv.core.model.RecordingStatus.SCHEDULED -> R.string.common_cancel
+                status == tv.own.owntv.core.model.RecordingStatus.COMPLETED -> R.string.recording_group_completed
                 else -> R.string.recording_record
             },
         ),
@@ -388,12 +389,13 @@ internal fun guideProgrammeActions(
             remote != null -> ({ vm.stopOrCancelServerRecord(remote) })
             status == tv.own.owntv.core.model.RecordingStatus.RECORDING -> ({ vm.stopRecording(recording!!) })
             status == tv.own.owntv.core.model.RecordingStatus.SCHEDULED -> ({ vm.cancelRecording(recording!!) })
+            status == tv.own.owntv.core.model.RecordingStatus.COMPLETED -> null
             upcoming -> ({ vm.record(ch, p) })
             else -> null
         },
         seriesActive = seriesRule != null && !vm.usesServerDvr(),
         onSeries = if (upcoming && !vm.usesServerDvr()) ({ seriesRule?.let { vm.stopSeries(it) } ?: vm.recordSeries(ch, p) }) else null,
-        onRecordFromCatchup = if (!vm.usesServerDvr() && !upcoming && canCatchup && recording == null)
+        onRecordFromCatchup = if (!vm.usesServerDvr() && !upcoming && canCatchup && tv.own.owntv.core.recording.RecordingRules.canSchedule(status))
             ({ vm.record(ch, p) }) else null,
         isFavorite = ch.id in favoriteIds,
         onFavorite = { vm.toggleFavoriteChannel(ch) },
@@ -656,18 +658,6 @@ internal fun localMidnight(ms: Long): Long = java.util.Calendar.getInstance().ap
     set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
 }.timeInMillis
 
-/** OK on a programme that has been on, with Play catch-up in = Ask: which player takes the archive. */
-@Composable
-internal fun GuideCatchupChooser(onInternal: () -> Unit, onExternal: () -> Unit, onDismiss: () -> Unit) {
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-    GuideMenuHost(x = 750f, top = 440.mpx, width = 470.mpx, onDismiss = onDismiss) {
-        StageMenuHeader(title = stringResource(R.string.settings_catchup_player), subtitle = stringResource(R.string.content_epg_player_choice_description))
-        StageMenuItem(text = stringResource(R.string.content_epg_own_player), icon = OwnTVIcon.PLAY, onClick = { onDismiss(); onInternal() }, modifier = Modifier.focusRequester(focus))
-        StageMenuItem(text = stringResource(R.string.content_epg_external_player), icon = OwnTVIcon.EXTERNAL, onClick = { onDismiss(); onExternal() })
-    }
-}
-
 /**
  * The Auto-match review: a glass popup 1080 wide — "Auto-match EPG · 41 channels matched",
  * "Review 3 matches", the explanation, one row per unsure match (plate, channel, →, feed name and its
@@ -825,7 +815,7 @@ private fun GuideReviewRow(
         // ▶ from any row's Skip reaches Accept all (Done for a single match): no scrolling past thousands of rows.
         StageTool(
             text = stringResource(R.string.content_epg_skip), icon = OwnTVIcon.CLOSE, onClick = onSkip,
-            modifier = Modifier.focusProperties { right = bulkFocus },
+            modifier = Modifier.focusProperties { end = bulkFocus },
         )
     }
 }

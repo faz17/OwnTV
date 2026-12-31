@@ -8,6 +8,103 @@
 > issues and pull requests) and **Thanks:** (community contributors), each left out when empty. The
 > detail is in the commit itself. Sections before v5.2.2 keep their old form.
 
+## v5.3.0 — unreleased
+
+### ✨ New features
+- **Voice search works from the search boxes and can listen without leaving OwnTV** `76fd8133`
+- **Settings: reset saved track choices, and one subtitle size for both players** `a50e3939`
+- **Saved audio and subtitle choices can be counted and reset** `ahXN00/OwnTV_Core@f91ce3d9`
+- **Sports: the match page opens on "Watch on <channel>" or "Find channels"** `c25fa22a` `ahXN00/OwnTV_Core@719f4d47`
+- **Recordings show the details of their programme** `dc18f80c` `ahXN00/OwnTV_Core@71253840`
+- **Film and series details come straight from TMDB, no longer through OwnTV's server** `ahXN00/OwnTV_Core@96a90155`
+- **Settings show whether TMDB is asked directly, and a daily limit only when there is one** `8c54cbc5`
+- **Home rows for TMDB's popular, top rated and new titles** `0c049c92` `ahXN00/OwnTV_Core@0d2596f1`
+- **Teletext subtitles are named in the subtitle list** `fd541d5a` `ahXN00/OwnTV_Core@51142653`
+- **The player says how far a live channel is behind and offers "Go live"** `2cfd906d` `ahXN00/OwnTV_Core@07daad19`
+- **A channel's programmes open from the channel list in the player** `1438bf95`
+- **Playlists can be moved up and down** `87bd1866` `ahXN00/OwnTV_Core@31f86fe9`
+- **A category of your own can follow whole provider folders** `3af69ee0` `ahXN00/OwnTV_Core@31f86fe9`
+- **Go back to the previous version, and a way out when OwnTV does not start** `21a593a3` `ahXN00/OwnTV_Core@b743a4d8`
+- **Popular, top rated and new titles are on Home by default** `ahXN00/OwnTV_Core@27d23f8e`
+- **Settings: add a league from ESPN, and choose how early Find channels works** `0e924df6` `ahXN00/OwnTV_Core@ad839e74`
+- **Hebrew is a shipped language** `ahXN00/OwnTV_Core@e1af7725`
+- **The exported error log says why the app was closed** `ahXN00/OwnTV_Core@a341ba2b`
+
+### 🐛 Fixes
+- **In right-to-left languages the remote arrows follow the menus and their hints** `034df1c9`
+- **Multiview starts the same channels again after Home and reconnects each tile** `dfeb4727` `ahXN00/OwnTV_Core@033a36df`
+- **Watch from start follows the player choice and hidden channels stay out of the guide** `0c19de11` `ahXN00/OwnTV_Core@4d551e4c`
+- **Programme reminders reach every screen and wait while you enter a PIN** `134ce898`
+- **A series plays into the next season and keeps the right episode in history** `1fca8ebc` `ahXN00/OwnTV_Core@e3497a97`
+- **Setup keeps its buttons on short screens and shows only the zoom levels that fit** `16598c91`
+- **A full drive leaves a playable recording and a failed refresh still shows the guide counts** `18f6dbc9` `ahXN00/OwnTV_Core@e4ffa3cc`
+- **First setup can take the profile and its PIN from another device** `ahXN00/OwnTV_Core@ba914408`
+- **Playlist addresses hide the login even in the short form of an M3U link** `ahXN00/OwnTV_Core@d1ed8d91`
+- **Settings: "Check certificates on mpv" explains what it does** `2270ff4f`
+- **The subtitle preview ends a line that does not fit with dots** `54b04513`
+- **EPG sources keep showing the stored guide while it refreshes** `d3389147`
+- **Typing a channel number works with channel numbers hidden** `fe37d049`
+- **A paused film no longer overwrites the place you reached on another device** `90305e10` `ahXN00/OwnTV_Core@8a5e19f4`
+- **A guide download that breaks off says so in the app's own words** `ahXN00/OwnTV_Core@90432bf8`
+- **The question before deleting a playlist says that its favorites and history go too** `ahXN00/OwnTV_Core@eb48e54f`
+- **Settings help says what the app really does, in every language** `ahXN00/OwnTV_Core@4561279f`
+- **A guide that stops before its first programme is loaded again instead of counting as done** `ahXN00/OwnTV_Core@3a5a2102`
+- **A guide address restored without its login says so instead of being asked for** `ahXN00/OwnTV_Core@9c2d648c`
+- **A guide refresh no longer loses programmes when the server answers badly** `ahXN00/OwnTV_Core@89cf6fad`
+- **Showing channel numbers and typing them are two separate choices** `ahXN00/OwnTV_Core@70d98ec3`
+- **Audio sync, pre-buffer and hardware decoding changed while something plays do the right thing** `ahXN00/OwnTV_Core@8ac47be8`
+- **Deleting a playlist also removes its favourites and history, and unused subtitles are cleaned up** `ahXN00/OwnTV_Core@393f036f`
+- **A backup without a password no longer holds your playlist login** `ahXN00/OwnTV_Core@43fb3d41`
+- **A download folder that cannot be used is said at once** `872bd846`
+- **The picture comes at once after a 4K channel changes its place on the screen** `8281acfd`
+- **Retry tunes a channel again as a whole, Pause works while something loads, and Next on a media card changes the channel** `90366f87`
+- **Pause while a film starts on ExoPlayer is kept, and Play during a zap leaves the old channel alone** `ahXN00/OwnTV_Core@9f62b8ae`
+- **An interrupted recording keeps the time it ended** `ahXN00/OwnTV_Core@4c103de1`
+- **A recording in a picked folder is named after what is inside it** `ahXN00/OwnTV_Core@cf75b066`
+- **4K channels with Dolby 5.1 no longer play too slowly when the app decodes the sound** `ahXN00/OwnTV_Core@2a367c2e`
+- **A live channel on mpv comes back by itself after a longer connection loss** `ahXN00/OwnTV_Core@22077ac5`
+- **Pause pressed while a catch-up programme's address is fetched is kept** `ahXN00/OwnTV_Core@4c53686e`
+- **A 4K channel that stutters after going back to full screen recovers** `ahXN00/OwnTV_Core@ac6a8b81`
+- **Next on a headset or media card changes the live channel, and Play/Pause buttons show Pause while loading** `ahXN00/OwnTV_Core@9ae3ca07`
+- **Pause pressed while a live channel is still opening is kept** `ahXN00/OwnTV_Core@cb1cdfe8`
+- **A stopped recording frees its channel at once, and an interrupted one on a server is kept** `ahXN00/OwnTV_Core@498ecb1d`
+- **DASH channels are recorded without holes, and a picture and sound pair is never lost** `ahXN00/OwnTV_Core@21700551`
+- **Timers follow a moved programme, downloads send the playlist's headers, and a folder is tested when picked** `ahXN00/OwnTV_Core@a7ad4d56`
+- **Retry tunes a live channel again as a whole, and Pause works while a channel or film still loads** `ahXN00/OwnTV_Core@969411e6`
+- **Recordings and rewind read HLS the same way, and recordings survive drops, FAT32 drives and separate sound** `ahXN00/OwnTV_Core@b8296557`
+- **Pause and rewind live: a channel opened twice at once shares one connection** `ahXN00/OwnTV_Core@0aaa950b`
+- **ExoPlayer live: volume, tracks and quality survive every restart, slow servers get time, one sound repair per channel** `ahXN00/OwnTV_Core@c3a3abd1`
+- **Rewind of a live channel goes on for streams that never flag their keyframes** `ahXN00/OwnTV_Core@adee1713`
+- **A radio channel opened from the muted preview plays at once** `ahXN00/OwnTV_Core@64b7554c`
+- **Sound only stays on when a channel moves to the other engine by itself** `ahXN00/OwnTV_Core@f671e42d`
+- **mpv, films and engine switches: surface, speed, pause and place stay right; playlist links, RTSP and Dolby Vision 7 play** `ahXN00/OwnTV_Core@fba2f47d`
+- **A rewind after a break in the stream shows how far behind live it really is** `ahXN00/OwnTV_Core@09f657b5`
+- **A recording to a Windows share survives a short loss of the network** `ahXN00/OwnTV_Core@da282dd9`
+- **A recording opens in the external player when Live TV uses one** `079c16e4` `ahXN00/OwnTV_Core@f31b19c6`
+- **In right-to-left languages the guide's time line and subtitle corners are on the right side** `78aba145`
+- **Subtitles and the OpenSubtitles account follow the film and the profile** `58bc91a2` `ahXN00/OwnTV_Core@257b930f`
+- **A playlist test that was dismissed no longer answers the next one** `8c8ca967`
+- **Two recordings of one name keep their files in order on every system** `ahXN00/OwnTV_Core@4c65155d`
+- **A guide that never writes its closing tag is loaded once, not twice** `ahXN00/OwnTV_Core@44792322`
+- **A restore never gives data to the wrong profile, guide or subtitle** `ahXN00/OwnTV_Core@5063ded9`
+- **Leaving a screen stops its download at once** `ahXN00/OwnTV_Core@fa2b46dc`
+- **A manual recording keeps its times when the clocks change** `ahXN00/OwnTV_Core@9303c560`
+- **Pausing a download that has just finished no longer marks it as paused** `ahXN00/OwnTV_Core@5a736c62`
+- **"New in cinemas and on TV" no longer repeats the titles of Popular** `ahXN00/OwnTV_Core@d2980079`
+- **Smoother D-pad in Live TV, Movies and Series** `ef907ee8`
+- **Record from catch-up again after a failed recording, and the preview makes room for a recording** `75bb6685` `ahXN00/OwnTV_Core@0db078df`
+- **Recordings: late DASH pieces, archives cut short, later joins, a file clock that starts at zero** `ahXN00/OwnTV_Core@003a3287`
+- **A lost connection is named as one, and a channel that stands still comes back by itself** `ahXN00/OwnTV_Core@863988c1`
+- **A recording gets the only connection, and waiting for a channel shows the loading ring** `ahXN00/OwnTV_Core@8709fbe0`
+- **A channel blocked by a recording says so instead of "Couldn't play this channel"** `ahXN00/OwnTV_Core@e7f845ea`
+- **A 4K channel that keeps stuttering after full screen gets a new decoder** `ahXN00/OwnTV_Core@f0cce935`
+- **Auto-match asks first when two channel names differ by a word** `ahXN00/OwnTV_Core@e4cbee41`
+- **A Stalker portal whose redirect lacks its last slash connects** `ahXN00/OwnTV_Core@c9fbeb7c`
+
+**Closed:** issues #395, #396, #405, #428, #429, #433, #434, #435, #436, #440, #443 · PRs #430, #431, #437, #439
+
+**Thanks:** @FarisZR, @LinconEduardo, @Claniel
+
 ## v5.2.3 — 2026-12-18
 
 **Database v58**

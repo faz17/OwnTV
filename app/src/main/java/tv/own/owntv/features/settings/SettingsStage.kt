@@ -1,5 +1,9 @@
 package tv.own.owntv.features.settings
 
+import tv.own.owntv.core.i18n.stepDirection
+import tv.own.owntv.core.i18n.HorizontalDirection
+import tv.own.owntv.core.i18n.arrow
+import tv.own.owntv.core.i18n.horizontalDirection
 import tv.own.owntv.ui.theme.stageTone
 import tv.own.owntv.ui.theme.LocalStagePalette
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -49,8 +53,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.em
@@ -285,7 +291,8 @@ fun StageSettingsPage(
                     query = searchQuery,
                     onQueryChange = onSearchQuery,
                     placeholder = stringResource(R.string.more_settings_search),
-                    modifier = Modifier.widthIn(max = if (tools != null) 360.mpx else 520.mpx).focusRequester(searchFocus),
+                    modifier = Modifier.widthIn(max = if (tools != null) 360.mpx else 520.mpx),
+                    fieldModifier = Modifier.focusRequester(searchFocus),
                     height = 52.mpx,
                     radius = 18.mpx,
                     horizontalPadding = 20.mpx,
@@ -330,7 +337,11 @@ fun StageSettingsPage(
                         // Long help text scrolls; editor panels manage their own viewport.
                         .then(if (editor == null) Modifier.verticalScroll(rememberScrollState()) else Modifier),
                 ) {
-                    if (editor != null) SettingPanelEditor(editor, help, onClosed = { panel.opener?.let { r -> runCatching { r.requestFocus() } } })
+                    // Keyed: a second list opened from the first (a playlist, then its choices) starts fresh and
+                    // takes focus itself. Reusing the first one's state left focus on a row that was gone.
+                    if (editor != null) androidx.compose.runtime.key(editor.owner) {
+                        SettingPanelEditor(editor, help, onClosed = { panel.opener?.let { r -> runCatching { r.requestFocus() } } })
+                    }
                     else {
                         // A row that brings its own picture (Popup size's sample) shows it in place of the page's.
                         if (panelTop != null && help?.extra == null) panelTop()
@@ -408,6 +419,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.SettingPanelEditor(ed
  */
 @Composable
 fun androidx.compose.foundation.layout.ColumnScope.PanelChoices(picker: PanelPicker, help: SettingHelp?, onDismiss: () -> Unit) {
+    val pickerLayoutDirection = LocalLayoutDirection.current
     var query by remember { mutableStateOf("") }
     val shown = if (picker.searchable && query.isNotBlank()) {
         picker.options.filter { it.second.contains(query.trim(), ignoreCase = true) }
@@ -424,8 +436,9 @@ fun androidx.compose.foundation.layout.ColumnScope.PanelChoices(picker: PanelPic
     }
     SettingPanelHeading(stringResource(R.string.settings_panel_choices))
     Column(
-        Modifier.weight(1f, fill = false).trapAllFocusExit().focusGroup().onPreviewKeyEvent { e ->
-            if (e.key == Key.DirectionLeft && e.type == KeyEventType.KeyDown) { onDismiss(); true } else false
+        // After the list's own controls: the search text cursor and its microphone use this arrow first.
+        Modifier.weight(1f, fill = false).trapAllFocusExit().focusGroup().onKeyEvent { e ->
+            if (e.key.horizontalDirection(pickerLayoutDirection) == HorizontalDirection.START && e.type == KeyEventType.KeyDown) { onDismiss(); true } else false
         },
     ) {
         if (picker.searchable) {
@@ -433,7 +446,8 @@ fun androidx.compose.foundation.layout.ColumnScope.PanelChoices(picker: PanelPic
                 query = query,
                 onQueryChange = { query = it },
                 placeholder = stringResource(R.string.common_search_hint),
-                modifier = Modifier.fillMaxWidth().padding(bottom = 10.mpx).focusRequester(search),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 10.mpx),
+                fieldModifier = Modifier.focusRequester(search),
             )
         }
         androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f, fill = false), state = list, verticalArrangement = Arrangement.spacedBy(2.mpx)) {
@@ -485,6 +499,7 @@ fun PanelStepper(
     confirm: Boolean = false,
 ) {
     val a = stageAccent
+    val stepLayoutDirection = LocalLayoutDirection.current
     val first = remember { FocusRequester() }
     androidx.compose.runtime.LaunchedEffect(Unit) { kotlinx.coroutines.delay(60); runCatching { first.requestFocus() } }
     preview?.let { Box(Modifier.fillMaxWidth().padding(bottom = 18.mpx), contentAlignment = Alignment.Center) { it() } }
@@ -494,7 +509,7 @@ fun PanelStepper(
             radius = 18.mpx,
             focusStyle = StageFocus.FX,
             modifier = Modifier.fillMaxWidth().height(84.mpx).focusRequester(first).onPreviewKeyEvent { e ->
-                val d = when (e.key) { Key.DirectionLeft -> -1; Key.DirectionRight -> 1; else -> 0 }
+                val d = e.key.stepDirection(stepLayoutDirection)
                 if (d != 0 && e.type == KeyEventType.KeyDown) onStep(d)
                 d != 0
             },
@@ -641,6 +656,7 @@ fun StageSettingRow(
     val a = stageAccent
     val panel = LocalSettingsPanel.current
     var longAt by remember { mutableLongStateOf(0L) }
+    val stepLayoutDirection = LocalLayoutDirection.current
     val self = remember { FocusRequester() }
     StageSurface(
         onClick = {
@@ -665,11 +681,7 @@ fun StageSettingRow(
             .then(
                 if (onStep != null) {
                     Modifier.onPreviewKeyEvent { e ->
-                        val step = when (e.key) {
-                            Key.DirectionLeft -> -1
-                            Key.DirectionRight -> 1
-                            else -> 0
-                        }
+                        val step = e.key.stepDirection(stepLayoutDirection)
                         if (step != 0 && e.type == KeyEventType.KeyDown) onStep(step)
                         step != 0
                     }
@@ -827,10 +839,11 @@ fun StageSearchResultRow(icon: OwnTVIcon, path: String, title: String, value: St
 /** Playlists' panel: each playlist's mark, its name and when it last synced. */
 @Composable
 fun PlaylistSyncList(sources: List<tv.own.owntv.core.database.entity.SourceEntity>) {
+    val marks = remember(sources) { tv.own.owntv.ui.stage.PlaylistMark.forSources(sources) }
     Column(Modifier.padding(top = 18.mpx), verticalArrangement = Arrangement.spacedBy(10.mpx)) {
-        sources.forEachIndexed { i, src ->
+        sources.forEach { src ->
             Row(horizontalArrangement = Arrangement.spacedBy(14.mpx), verticalAlignment = Alignment.CenterVertically) {
-                tv.own.owntv.ui.stage.StagePlaylistMark(tv.own.owntv.ui.stage.PlaylistMark.of(src.name, i))
+                tv.own.owntv.ui.stage.StagePlaylistMark(marks.getValue(src.id))
                 Text(src.name, style = stageText(18, 700), color = StageColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 src.lastSyncAt?.let {
                     Text(
@@ -952,6 +965,7 @@ fun StageFieldRow(
             imeWatcher?.onImeDismissed()
         }
     }
+    val fieldLayoutDirection = LocalLayoutDirection.current
     StageSurface(
         onClick = { editing = true },
         radius = StageRadii.Row,
@@ -964,7 +978,7 @@ fun StageFieldRow(
             .focusRequester(rowFocus)
             .then(
                 if (password) Modifier.onPreviewKeyEvent { e ->
-                    if (!editing && e.key == Key.DirectionRight) {
+                    if (!editing && e.key.horizontalDirection(fieldLayoutDirection) == HorizontalDirection.END) {
                         if (e.type == KeyEventType.KeyDown) shown = !shown
                         true
                     } else false
@@ -973,7 +987,7 @@ fun StageFieldRow(
     ) { focused ->
         val hints = listOfNotNull(
             stringResource(R.string.common_ok) to stringResource(R.string.common_edit),
-            if (password) "▶" to stringResource(if (shown) R.string.common_hide else R.string.common_show) else submitHint,
+            if (password) HorizontalDirection.END.arrow(fieldLayoutDirection) to stringResource(if (shown) R.string.common_hide else R.string.common_show) else submitHint,
             stringResource(R.string.common_back) to (backLabel ?: stringResource(R.string.common_nav_settings)),
         )
         if ((focused || editing) && panel != null && help != null) androidx.compose.runtime.SideEffect { panel.help = help.copy(hints = hints) }
@@ -1023,7 +1037,7 @@ fun StageFieldRow(
             }
             // Without a settings panel (the setup wizard, a popup) nothing else tells the user ▶ shows the password.
             if (password && lit && !editing && panel == null) {
-                Text("▶ " + stringResource(if (shown) R.string.common_hide else R.string.common_show), style = stageText(18, 700), color = StageColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(HorizontalDirection.END.arrow(fieldLayoutDirection) + " " + stringResource(if (shown) R.string.common_hide else R.string.common_show), style = stageText(18, 700), color = StageColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (lit && !editing) Text(stringResource(R.string.common_edit), style = stageText(18, 700), color = a.accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
@@ -1058,7 +1072,7 @@ fun StageActionColumn(actions: List<StageAction>, back: FocusRequester?, first: 
                     .fillMaxWidth()
                     .height(50.mpx)
                     .then(if (i == 0 && first != null) Modifier.focusRequester(first) else Modifier)
-                    .focusProperties { if (back != null) left = back }
+                    .focusProperties { if (back != null) start = back }
                     .onPreviewKeyEvent { e ->
                         if (back != null && e.key == Key.Back) {
                             if (e.type == KeyEventType.KeyUp) runCatching { back.requestFocus() }

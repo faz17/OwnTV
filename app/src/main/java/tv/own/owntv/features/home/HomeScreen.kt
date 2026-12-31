@@ -64,6 +64,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.LineHeightStyle
@@ -84,6 +85,8 @@ import tv.own.owntv.core.database.entity.SeriesEntity
 import tv.own.owntv.core.database.entity.MetadataCacheEntity
 import tv.own.owntv.core.home.HeroItem
 import tv.own.owntv.core.home.TrendingHomeItem
+import tv.own.owntv.core.i18n.HorizontalDirection
+import tv.own.owntv.core.i18n.horizontalDirection
 import tv.own.owntv.core.launcher.LauncherContinuationItem
 import tv.own.owntv.core.metadata.MetadataImages
 import tv.own.owntv.core.model.HomeLiveRowMode
@@ -657,6 +660,23 @@ fun HomeScreen(
                                 track = track,
                                 modifier = rowModifier,
                             )
+
+                            HomeRow.TMDB_POPULAR, HomeRow.TMDB_TOP_RATED, HomeRow.TMDB_NEW -> TrendingPosterRow(
+                                title = row.displayTitle(),
+                                items = state.tmdbRows[row].orEmpty(),
+                                start = contentStart,
+                                onItemClick = { item ->
+                                    onActivateTrending(item) {
+                                        trendingToast.show(trendingUnavailableMessage)
+                                        vm.refresh()
+                                    }
+                                },
+                                onLongClick = { item -> contextTrendingItem = item },
+                                onFocus = onNonHeroFocused,
+                                firstItemFocusRequester = firstItemFocusRequester,
+                                track = track,
+                                modifier = rowModifier,
+                            )
                         }
                     }
                     }
@@ -813,6 +833,7 @@ private fun rowHasData(row: HomeRow, state: HomeUiState, sportsCards: Int): Bool
     HomeRow.FAVORITE_SERIES -> state.favoriteSeries.isNotEmpty()
     HomeRow.CONTINUE_MOVIES -> state.continueMovies.isNotEmpty()
     HomeRow.CONTINUE_SERIES -> state.continueSeries.isNotEmpty()
+    HomeRow.TMDB_POPULAR, HomeRow.TMDB_TOP_RATED, HomeRow.TMDB_NEW -> row in state.tmdbRows
 }
 
 private fun rowCanRender(row: HomeRow, state: HomeUiState, showHeroFallback: Boolean, sportsCards: Int): Boolean =
@@ -1125,6 +1146,7 @@ private fun FoldedHeroLine(item: TrendingHomeItem, start: Dp, height: Dp = Compa
 @Composable
 private fun TrendingPager(count: Int, activeIndex: Int, progress: Float, onNavigate: (Int) -> Unit, modifier: Modifier = Modifier) {
     val a = stageAccent
+    val pagerLayoutDirection = LocalLayoutDirection.current
     StageSurface(
         onClick = {},
         radius = 14.mpx,
@@ -1133,10 +1155,10 @@ private fun TrendingPager(count: Int, activeIndex: Int, progress: Float, onNavig
             .offset(x = (-14).mpx)
             .onPreviewKeyEvent { e ->
                 if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                val delta = when (e.key) {
-                    Key.DirectionLeft -> -1
-                    Key.DirectionRight -> 1
-                    else -> return@onPreviewKeyEvent false
+                val delta = when (e.key.horizontalDirection(pagerLayoutDirection)) {
+                    HorizontalDirection.START -> -1
+                    HorizontalDirection.END -> 1
+                    null -> return@onPreviewKeyEvent false
                 }
                 trendingPagerTarget(activeIndex, count, delta)?.let { onNavigate(it); true } ?: false
             },
@@ -1418,8 +1440,9 @@ private fun TrendingPosterRow(
     headerGap: Dp = 0.dp,
     bottomGap: Dp = 0.dp,
     onItemFocused: (Int) -> Unit = {},
+    modifier: Modifier = Modifier,
 ) {
-    Column {
+    Column(modifier) {
         HomeRowHeader(title, small = null, start = start)
         Spacer(Modifier.height(headerGap))
         LazyRow(

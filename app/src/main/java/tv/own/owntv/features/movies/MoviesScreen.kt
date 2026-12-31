@@ -102,6 +102,9 @@ import tv.own.owntv.R
 import tv.own.owntv.core.customize.CustomizeKeys
 import tv.own.owntv.core.database.entity.ContentOrderEntity
 import tv.own.owntv.core.database.entity.MovieEntity
+import tv.own.owntv.core.i18n.HorizontalDirection
+import tv.own.owntv.core.i18n.arrow
+import tv.own.owntv.core.i18n.horizontalDirection
 import tv.own.owntv.features.customize.MoveToCategoryDialog
 import tv.own.owntv.ui.components.TextInputDialog
 import tv.own.owntv.features.live.displayLabel
@@ -232,6 +235,8 @@ fun MoviesScreen(
         }
     }
 
+    val layoutDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
+    val isRtl = layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl
     val gridState = rememberLazyGridState()
     val listState = rememberLazyListState()
     val selFocus = remember { FocusRequester() }
@@ -536,10 +541,12 @@ fun MoviesScreen(
         .focusProperties {
             onExit = {
                 when (requestedFocusDirection) {
-                    // Cinematic's first column opens the sheet itself; in Separate, ◀ out of the first
-                    // column reaches the category column. Nothing lies to the right.
-                    androidx.compose.ui.focus.FocusDirection.Left -> if (cinematic) cancelFocusChange()
-                    androidx.compose.ui.focus.FocusDirection.Right -> cancelFocusChange()
+                    // Cinematic's first column opens the sheet itself; in Separate, start out of the first
+                    // column reaches the category column. Nothing lies past the end edge.
+                    androidx.compose.ui.focus.FocusDirection.Left, androidx.compose.ui.focus.FocusDirection.Right -> {
+                        val toStart = (requestedFocusDirection == androidx.compose.ui.focus.FocusDirection.Left) != isRtl
+                        if (cinematic || !toStart) cancelFocusChange()
+                    }
                     // Pinned (More) keeps Up for its tabs.
                     androidx.compose.ui.focus.FocusDirection.Up, androidx.compose.ui.focus.FocusDirection.Down ->
                         if (lockedKey == null) cancelFocusChange()
@@ -589,13 +596,14 @@ fun MoviesScreen(
                         StageSearchField(
                             query = searchQuery, onQueryChange = vm::setSearchQuery,
                             placeholder = stringResource(R.string.content_search_in, headerLabel),
-                            modifier = Modifier.width(440.mpx).focusRequester(listSearchFocus).then(searchLeft),
+                            modifier = Modifier.width(440.mpx),
+                            fieldModifier = Modifier.focusRequester(listSearchFocus).then(searchLeft),
                             onEditingChange = { searchEditing = it },
                         )
                         VodSortTool(sortMode, selectedKey.hasFixedOrder, Modifier.focusRequester(sortFocus)) { sortOpen = true }
                         StageTool(text = stringResource(R.string.content_category_browser_title), icon = OwnTVIcon.LIST, onClick = { categoriesOpen = true })
                         Spacer(Modifier.weight(1f))
-                        StageKeyHints(listOf(playHint, optionsHint, "◀" to stringResource(R.string.content_category_browser_title)))
+                        StageKeyHints(listOf(playHint, optionsHint, HorizontalDirection.START.arrow(layoutDirection) to stringResource(R.string.content_category_browser_title)))
                     }
                     if (movies.itemCount == 0) {
                         tv.own.owntv.features.categorylock.CategoryEmptyState(emptyText, sealed, onEnterPin, firstItemFocus, Modifier.padding(start = fx(84), top = 60.mpx), onNavigateLeft = { openCategories() })
@@ -641,9 +649,8 @@ fun MoviesScreen(
                                                 if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                                                 when (e.key) {
                                                     Key.Menu -> { openMenu(movie, index); true }
-                                                    // ◀ from the first column opens the categories.
-                                                    Key.DirectionLeft -> index % columns == 0 && run { categoriesOpen = true; true }
-                                                    else -> false
+                                                    // Start arrow (◀ LTR, ▶ RTL) from the first column opens the categories.
+                                                    else -> e.key.horizontalDirection(layoutDirection) == HorizontalDirection.START && index % columns == 0 && run { categoriesOpen = true; true }
                                                 }
                                             },
                                     ) { VodPosterArt(posterOf(movie), OwnTVIcon.MOVIES) }
@@ -702,7 +709,8 @@ fun MoviesScreen(
                     StageSearchField(
                         query = searchQuery, onQueryChange = vm::setSearchQuery,
                         placeholder = stringResource(R.string.content_search_in, headerLabel),
-                        modifier = Modifier.weight(1f).focusRequester(listSearchFocus).then(searchLeft),
+                        modifier = Modifier.weight(1f),
+                        fieldModifier = Modifier.focusRequester(listSearchFocus).then(searchLeft),
                         onEditingChange = { searchEditing = it },
                     )
                     if (selectedKey.hasFixedOrder) {
@@ -764,11 +772,10 @@ fun MoviesScreen(
                                             if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                                             when (e.key) {
                                                 Key.Menu -> { openMenu(movie, index); true }
-                                                Key.DirectionLeft -> !locked && run { runCatching { railFocus.requestFocus() }; true }
                                                 // Step by row number: a held key outran the paged list and stopped (playbook 2).
                                                 Key.DirectionDown -> (stepper.target ?: index).let { from -> from + 1 < movies.itemCount && run { stepper.stepTo(from + 1); true } }
                                                 Key.DirectionUp -> (stepper.target ?: index).let { from -> from > 0 && run { stepper.stepTo(from - 1); true } }
-                                                else -> false
+                                                else -> e.key.horizontalDirection(layoutDirection) == HorizontalDirection.START && !locked && run { runCatching { railFocus.requestFocus() }; true }
                                             }
                                         },
                                 )
@@ -1116,6 +1123,7 @@ fun MoviesScreen(
             onHide = vm::hideCategory, onMove = vm::enterCategoryMoveMode, onRestore = vm::restoreCategory,
             onToggleLock = { lockVm.toggleLock(tv.own.owntv.core.model.MediaType.MOVIE, it) },
             onSealedAction = { key, action -> lockVm.open(tv.own.owntv.core.model.MediaType.MOVIE, key, action) },
+            linkTargets = moveTargets, onNewCategory = vm::createCustomCategory, onLinkFolder = vm::linkFolder,
             onClose = { contextCategory = null },
         )
     }

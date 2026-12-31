@@ -1,8 +1,6 @@
 package tv.own.owntv.player
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import tv.own.owntv.core.settings.PlayerRemoteOptions
 
@@ -28,11 +26,4 @@ class PlayerChannelKeysTest {
         assertEquals(-1, zapDirection(up = true, PlayerRemoteOptions(swapChannelKeys = true)))
     }
 
-    @Test
-    fun numberKeysTuneOnlyWhenBothSettingsAreOn() {
-        assertTrue(numberKeysTune(channelNumbersOn = true, PlayerRemoteOptions()))
-        assertFalse(numberKeysTune(channelNumbersOn = true, PlayerRemoteOptions(numberKeysTune = false)))
-        assertFalse(numberKeysTune(channelNumbersOn = false, PlayerRemoteOptions()))
-        assertFalse(numberKeysTune(channelNumbersOn = false, PlayerRemoteOptions(numberKeysTune = false)))
-    }
 }
