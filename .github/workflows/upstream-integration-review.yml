@@ -73,5 +73,8 @@ jobs:
           git add app/src/main/java/tv/own/owntv/player/PlayerChannelKeys.kt
           test -z "$(git ls-files -u)"
           git diff --cached --check -- . ':!tools/goback/v5.2.3/core.patch'
+          # The Actions token cannot introduce workflow-file changes. Preserve the existing
+          # customized CI files for the candidate, then review official CI changes separately.
+          git restore --source=97ff14101c043fe07bbb4db090d5f27a7e51b010 --staged --worktree -- .github/workflows
           git commit -m "Integrate official TV updates with reviewed customization resolutions"
           git push origin HEAD:refs/heads/integration/tv-dec31-candidate
