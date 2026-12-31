@@ -1,87 +1,74 @@
 name: Review upstream integration conflicts
-
 on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths:
-      - '.github/workflows/upstream-integration-review.yml'
-
+    paths: ['.github/workflows/upstream-integration-review.yml']
 permissions:
   contents: write
-
-concurrency:
-  group: upstream-integration-review
-  cancel-in-progress: false
-
 jobs:
-  review:
+  integrate:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
+          ref: integration/tv-reviewed-dec31
           fetch-depth: 0
-      - name: Prepare exact three-way merge report
-        shell: bash
+      - name: Apply reviewed resolutions
         run: |
           set -euo pipefail
-          git config user.name "faz17 upstream integration review"
+          cp -a resolutions "$RUNNER_TEMP/resolutions"
+          git config user.name "OwnTV integration"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git fetch origin main feature/dispatcharr-source-switch
-          git remote add upstream "https://github.com/ahXN00/${GITHUB_REPOSITORY#*/}.git"
-          git fetch --no-tags upstream main
-          official="$(git rev-parse upstream/main)"
-          customized="$(git rev-parse origin/feature/dispatcharr-source-switch)"
-          base="$(git merge-base "$customized" "$official")"
-          report="$(mktemp -d)"
-          export report official customized base
-          git checkout --detach "$customized"
+          git fetch https://github.com/ahXN00/OwnTV.git main
+          git checkout --detach 97ff14101c043fe07bbb4db090d5f27a7e51b010
           git config merge.conflictStyle diff3
-          set +e
-          git merge --no-ff --no-commit "$official" > "$report/merge.log" 2>&1
-          rc=$?
-          set -e
-          export rc
-          git diff --name-only --diff-filter=U -z > "$report/conflicts.bin"
-          git ls-files -u -z > "$report/stages.bin"
-          python3 - <<'PY'
-          import json, os, pathlib, shutil, subprocess
-          r=pathlib.Path(os.environ["report"])
-          files=[os.fsdecode(p) for p in (r/"conflicts.bin").read_bytes().split(b"\0") if p]
-          stages={}
-          for item in (r/"stages.bin").read_bytes().split(b"\0"):
-              if not item:
-                  continue
-              header, path=item.split(b"\t",1)
-              mode,sha,stage=header.decode().split()
-              stages.setdefault(os.fsdecode(path),{})[stage]={"mode":mode,"sha":sha}
-          manifest={"official":os.environ["official"],"customized":os.environ["customized"],"base":os.environ["base"],"merge_exit":int(os.environ["rc"]),"conflicts":[]}
-          for n,path in enumerate(files):
-              item={"path":path,"stages":stages.get(path,{}),"report":f"conflicts/{n:03}.txt"}
-              manifest["conflicts"].append(item)
-              dest=r/item["report"]
-              dest.parent.mkdir(parents=True,exist_ok=True)
-              source=pathlib.Path(path)
-              if source.is_file() and not source.is_symlink():
-                  shutil.copyfile(source,dest)
-              else:
-                  dest.write_text("No regular working-tree file; inspect stage blobs.\n")
-          (r/"manifest.json").write_text(json.dumps(manifest,indent=2,ensure_ascii=True)+"\n")
-          (r/"conflicts.bin").unlink()
-          (r/"stages.bin").unlink()
-          print(json.dumps(manifest,indent=2))
-          if manifest["merge_exit"] and not files:
-              raise SystemExit("Merge failed for a reason other than file conflicts")
-          PY
-          if git rev-parse -q --verify MERGE_HEAD >/dev/null; then git merge --abort; fi
-          git checkout --detach origin/main
-          branch="integration/upstream-review-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          git switch -c "$branch"
-          mkdir -p .integration-review
-          cp -a "$report/." .integration-review/
-          git add .integration-review
-          git commit -m "Record upstream integration conflict report"
-          git push origin "HEAD:refs/heads/$branch"
-          echo "Review branch: $branch" >> "$GITHUB_STEP_SUMMARY"
+          git merge --no-ff --no-commit 39625dc561374eb512d28ae670336dac30db7e72 || true
+          git rev-parse --verify MERGE_HEAD
+          git diff --name-only --diff-filter=U | sort > "$RUNNER_TEMP/actual"
+          cat > "$RUNNER_TEMP/expected" <<'EOF'
+          app/src/main/java/tv/own/owntv/MainActivity.kt
+          app/src/main/java/tv/own/owntv/OwnTVApp.kt
+          app/src/main/java/tv/own/owntv/features/epg/GuideStage.kt
+          app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt
+          app/src/main/java/tv/own/owntv/features/more/MoreScreen.kt
+          app/src/main/java/tv/own/owntv/features/shell/OwnTVShell.kt
+          app/src/main/java/tv/own/owntv/features/shell/components/ChannelBrowserOverlay.kt
+          app/src/main/java/tv/own/owntv/features/shell/components/ChannelListOverlay.kt
+          app/src/main/java/tv/own/owntv/features/shell/components/SettingsScreen.kt
+          app/src/main/java/tv/own/owntv/player/PlayerChannelKeys.kt
+          app/src/main/java/tv/own/owntv/player/PlayerHudControls.kt
+          app/src/test/java/tv/own/owntv/player/PlayerChannelKeysTest.kt
+          tools/i18n/safe_literals.txt
+          EOF
+          sort -o "$RUNNER_TEMP/expected" "$RUNNER_TEMP/expected"
+          diff -u "$RUNNER_TEMP/expected" "$RUNNER_TEMP/actual"
+          cp "$RUNNER_TEMP/resolutions/000.txt" 'app/src/main/java/tv/own/owntv/MainActivity.kt'
+          git add 'app/src/main/java/tv/own/owntv/MainActivity.kt'
+          cp "$RUNNER_TEMP/resolutions/001.txt" 'app/src/main/java/tv/own/owntv/OwnTVApp.kt'
+          git add 'app/src/main/java/tv/own/owntv/OwnTVApp.kt'
+          cp "$RUNNER_TEMP/resolutions/002.txt" 'app/src/main/java/tv/own/owntv/features/epg/GuideStage.kt'
+          git add 'app/src/main/java/tv/own/owntv/features/epg/GuideStage.kt'
+          cp "$RUNNER_TEMP/resolutions/003.txt" 'app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt'
+          git add 'app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt'
+          cp "$RUNNER_TEMP/resolutions/004.txt" 'app/src/main/java/tv/own/owntv/features/more/MoreScreen.kt'
+          git add 'app/src/main/java/tv/own/owntv/features/more/MoreScreen.kt'
+          cp "$RUNNER_TEMP/resolutions/005.txt" 'app/src/main/java/tv/own/owntv/features/shell/OwnTVShell.kt'
+          git add 'app/src/main/java/tv/own/owntv/features/shell/OwnTVShell.kt'
+          cp "$RUNNER_TEMP/resolutions/006.txt" 'app/src/main/java/tv/own/owntv/features/shell/components/ChannelBrowserOverlay.kt'
+          git add 'app/src/main/java/tv/own/owntv/features/shell/components/ChannelBrowserOverlay.kt'
+          cp "$RUNNER_TEMP/resolutions/007.txt" 'app/src/main/java/tv/own/owntv/features/shell/components/ChannelListOverlay.kt'
+          git add 'app/src/main/java/tv/own/owntv/features/shell/components/ChannelListOverlay.kt'
+          cp "$RUNNER_TEMP/resolutions/008.txt" 'app/src/main/java/tv/own/owntv/features/shell/components/SettingsScreen.kt'
+          git add 'app/src/main/java/tv/own/owntv/features/shell/components/SettingsScreen.kt'
+          cp "$RUNNER_TEMP/resolutions/009.txt" 'app/src/main/java/tv/own/owntv/player/PlayerChannelKeys.kt'
+          git add 'app/src/main/java/tv/own/owntv/player/PlayerChannelKeys.kt'
+          cp "$RUNNER_TEMP/resolutions/010.txt" 'app/src/main/java/tv/own/owntv/player/PlayerHudControls.kt'
+          git add 'app/src/main/java/tv/own/owntv/player/PlayerHudControls.kt'
+          cp "$RUNNER_TEMP/resolutions/011.txt" 'app/src/test/java/tv/own/owntv/player/PlayerChannelKeysTest.kt'
+          git add 'app/src/test/java/tv/own/owntv/player/PlayerChannelKeysTest.kt'
+          cp "$RUNNER_TEMP/resolutions/012.txt" 'tools/i18n/safe_literals.txt'
+          git add 'tools/i18n/safe_literals.txt'
+          git diff --cached --check
+          git commit -m "Integrate official TV updates with reviewed customization resolutions"
+          git push origin HEAD:refs/heads/integration/tv-dec31-candidate
