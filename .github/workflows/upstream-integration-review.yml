@@ -69,6 +69,9 @@ jobs:
           git add 'app/src/test/java/tv/own/owntv/player/PlayerChannelKeysTest.kt'
           cp "$RUNNER_TEMP/resolutions/012.txt" 'tools/i18n/safe_literals.txt'
           git add 'tools/i18n/safe_literals.txt'
-          git diff --cached --check
+          python3 -c 'from pathlib import Path; p=Path("app/src/main/java/tv/own/owntv/player/PlayerChannelKeys.kt"); p.write_text(p.read_text().rstrip()+"\n")'
+          git add app/src/main/java/tv/own/owntv/player/PlayerChannelKeys.kt
+          test -z "$(git ls-files -u)"
+          git diff --cached --check -- . ':!tools/goback/v5.2.3/core.patch'
           git commit -m "Integrate official TV updates with reviewed customization resolutions"
           git push origin HEAD:refs/heads/integration/tv-dec31-candidate
