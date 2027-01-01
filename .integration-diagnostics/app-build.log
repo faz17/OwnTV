@@ -1,0 +1,130 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.9.4/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+Calculating task graph as no cached configuration is available for tasks: :app:assembleStandardDebug :app:testStandardDebugUnitTest
+> Task :app:generateStandardDebugAssets UP-TO-DATE
+> Task :validated-core:player-core:preBuild UP-TO-DATE
+> Task :validated-core:player-core:generateDebugAssets UP-TO-DATE
+> Task :validated-core:core:generateDebugAssets UP-TO-DATE
+> Task :validated-core:player-core:preDebugBuild UP-TO-DATE
+> Task :validated-core:player-core:generateDebugResources FROM-CACHE
+> Task :validated-core:player-core:processDebugNavigationResources FROM-CACHE
+> Task :validated-core:player-core:javaPreCompileDebug FROM-CACHE
+> Task :validated-core:player-core:packageDebugResources FROM-CACHE
+> Task :validated-core:player-core:mergeDebugAssets
+> Task :validated-core:player-core:extractDeepLinksDebug FROM-CACHE
+> Task :validated-core:player-core:processDebugManifest FROM-CACHE
+> Task :validated-core:player-core:mapDebugSourceSetPaths
+> Task :validated-core:player-core:compileDebugLibraryResources FROM-CACHE
+> Task :validated-core:player-core:writeDebugAarMetadata
+> Task :validated-core:player-core:mergeDebugJniLibFolders
+> Task :validated-core:player-core:mergeDebugNativeLibs NO-SOURCE
+> Task :validated-core:player-core:copyDebugJniLibsProjectOnly
+> Task :validated-core:player-core:parseDebugLocalResources FROM-CACHE
+> Task :validated-core:player-core:generateDebugRFile FROM-CACHE
+> Task :app:verifyI18nLiterals
+> Task :app:preBuild
+> Task :app:preStandardDebugBuild
+> Task :app:mergeStandardDebugNativeDebugMetadata NO-SOURCE
+> Task :app:generateStandardDebugBuildConfig FROM-CACHE
+> Task :app:generateStandardDebugResources FROM-CACHE
+> Task :validated-core:core:verifyI18nLiterals
+> Task :app:generateStandardDebugGlobalSynthetics FROM-CACHE
+> Task :app:javaPreCompileStandardDebug FROM-CACHE
+> Task :app:desugarStandardDebugFileDependencies FROM-CACHE
+> Task :app:mapStandardDebugSourceSetPaths
+> Task :app:createStandardDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksStandardDebug FROM-CACHE
+> Task :validated-core:core:preBuild
+> Task :app:packageStandardDebugResources FROM-CACHE
+> Task :validated-core:core:preDebugBuild
+> Task :app:mergeStandardDebugJniLibFolders
+> Task :app:writeStandardDebugAppMetadata
+> Task :app:preStandardDebugUnitTestBuild
+> Task :app:javaPreCompileStandardDebugUnitTest FROM-CACHE
+> Task :app:writeStandardDebugSigningConfigVersions
+> Task :validated-core:core:processDebugNavigationResources FROM-CACHE
+> Task :validated-core:core:generateDebugResources FROM-CACHE
+> Task :validated-core:core:generateDebugBuildConfig FROM-CACHE
+> Task :validated-core:core:packageDebugResources FROM-CACHE
+> Task :validated-core:core:parseDebugLocalResources FROM-CACHE
+> Task :validated-core:core:generateDebugRFile FROM-CACHE
+> Task :app:processStandardDebugNavigationResources FROM-CACHE
+> Task :app:checkStandardDebugDuplicateClasses
+> Task :app:compileStandardDebugNavigationResources FROM-CACHE
+> Task :validated-core:core:kspDebugKotlin FROM-CACHE
+> Task :app:parseStandardDebugLocalResources FROM-CACHE
+> Task :app:validateSigningStandardDebug
+> Task :validated-core:core:javaPreCompileDebug FROM-CACHE
+> Task :app:generateStandardDebugRFile FROM-CACHE
+> Task :validated-core:core:writeDebugAarMetadata
+> Task :validated-core:core:mergeDebugAssets
+> Task :app:mergeStandardDebugResources FROM-CACHE
+> Task :app:mergeStandardDebugAssets
+> Task :app:compressStandardDebugAssets FROM-CACHE
+> Task :app:checkStandardDebugAarMetadata
+> Task :validated-core:core:extractDeepLinksDebug FROM-CACHE
+> Task :validated-core:core:processDebugManifest FROM-CACHE
+> Task :validated-core:core:mapDebugSourceSetPaths
+> Task :validated-core:core:compileDebugLibraryResources FROM-CACHE
+> Task :validated-core:core:mergeDebugJniLibFolders
+> Task :validated-core:core:mergeDebugNativeLibs NO-SOURCE
+> Task :app:mergeExtDexStandardDebug FROM-CACHE
+> Task :validated-core:core:copyDebugJniLibsProjectOnly
+> Task :app:processStandardDebugMainManifest FROM-CACHE
+> Task :app:processStandardDebugManifest FROM-CACHE
+> Task :app:processStandardDebugManifestForPackage FROM-CACHE
+> Task :validated-core:core:compileDebugKotlin FROM-CACHE
+> Task :app:processStandardDebugResources FROM-CACHE
+> Task :validated-core:core:compressDebugJavaRes FROM-CACHE
+> Task :app:mergeStandardDebugNativeLibs
+> Task :app:stripStandardDebugDebugSymbols
+> Task :validated-core:core:compileDebugJavaWithJavac FROM-CACHE
+> Task :validated-core:core:bundleLibCompileToJarDebug
+> Task :validated-core:core:bundleLibRuntimeToJarDebug
+> Task :validated-core:player-core:compileDebugKotlin FROM-CACHE
+> Task :validated-core:player-core:compressDebugJavaRes FROM-CACHE
+> Task :validated-core:player-core:compileDebugJavaWithJavac FROM-CACHE
+> Task :validated-core:player-core:bundleLibRuntimeToJarDebug
+> Task :validated-core:player-core:bundleLibCompileToJarDebug
+> Task :validated-core:core:bundleLibRuntimeToDirDebug
+> Task :validated-core:player-core:bundleLibRuntimeToDirDebug
+> Task :app:kspStandardDebugKotlin FROM-CACHE
+> Task :app:mergeLibDexStandardDebug FROM-CACHE
+> Task :app:compileStandardDebugKotlin
+e: file:///home/runner/work/OwnTV/OwnTV/app/src/main/java/tv/own/owntv/features/epg/EpgScreen.kt:215:21 Unresolved reference 'SettingsRepository'.
+e: file:///home/runner/work/OwnTV/OwnTV/app/src/main/java/tv/own/owntv/features/epg/EpgScreen.kt:215:59 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///home/runner/work/OwnTV/OwnTV/app/src/main/java/tv/own/owntv/features/epg/EpgScreen.kt:216:31 Unresolved reference 'recordingBackend'.
+e: file:///home/runner/work/OwnTV/OwnTV/app/src/main/java/tv/own/owntv/features/epg/EpgScreen.kt:216:76 Unresolved reference 'SettingsRepository'.
+e: file:///home/runner/work/OwnTV/OwnTV/app/src/main/java/tv/own/owntv/features/epg/EpgScreen.kt:218:24 Unresolved reference 'SettingsRepository'.
+e: file:///home/runner/work/OwnTV/OwnTV/app/src/main/java/tv/own/owntv/player/PlayerHudChrome.kt:459:42 Unresolved reference 'onGoToLive'.
+e: file:///home/runner/work/OwnTV/OwnTV/app/src/main/java/tv/own/owntv/player/PlayerHudControls.kt:345:5 Conflicting declarations:
+modifier: Modifier = ...
+modifier: Modifier = ...
+e: file:///home/runner/work/OwnTV/OwnTV/app/src/main/java/tv/own/owntv/player/PlayerHudControls.kt:356:5 Conflicting declarations:
+modifier: Modifier = ...
+modifier: Modifier = ...
+
+> Task :app:compileStandardDebugKotlin FAILED
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1798838541564.json
+
+[Incubating] Problems report is available at: file:///home/runner/work/OwnTV/OwnTV/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:compileStandardDebugKotlin' (registered by plugin 'com.android.internal.application').
+> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.btapi.BuildToolsApiCompilationWork
+   > Kotlin compiler: UNRESOLVED_REFERENCE
+       Kotlin compiler error
+         Unresolved reference 'SettingsRepository'.
+         Location: /home/runner/work/OwnTV/OwnTV/app/src/main/java/tv/own/owntv/features/epg/EpgScreen.kt:215
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+> Get more help at https://help.gradle.org.
+
+BUILD FAILED in 1m 35s
+77 actionable tasks: 30 executed, 47 from cache
+Configuration cache entry stored.
