@@ -1,0 +1,25 @@
+Auto-merging README.md
+Auto-merging app/src/main/java/tv/own/owntv/features/epg/GuideStage.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/home/HomeScreen.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/live/LiveScreen.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/live/LiveStage.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt
+CONFLICT (content): Merge conflict in app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/more/MorePages.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/settings/BackupScreen.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/settings/BackupViewModel.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/settings/SettingsStage.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/setup/SetupWizard.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/shell/OwnTVShell.kt
+CONFLICT (content): Merge conflict in app/src/main/java/tv/own/owntv/features/shell/OwnTVShell.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/shell/components/SettingsScreen.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/sports/SportsSettingsScreen.kt
+Auto-merging app/src/main/java/tv/own/owntv/player/PlayerHud.kt
+CONFLICT (content): Merge conflict in app/src/main/java/tv/own/owntv/player/PlayerHud.kt
+Auto-merging app/src/main/java/tv/own/owntv/player/PlayerHudChrome.kt
+CONFLICT (content): Merge conflict in app/src/main/java/tv/own/owntv/player/PlayerHudChrome.kt
+Auto-merging app/src/main/java/tv/own/owntv/player/PlayerHudDialogs.kt
+Auto-merging app/src/main/java/tv/own/owntv/ui/components/ChannelLogoTile.kt
+Auto-merging tools/i18n/safe_literals.txt
+CONFLICT (content): Merge conflict in tools/i18n/safe_literals.txt
+Automatic merge failed; fix conflicts and then commit the result.
