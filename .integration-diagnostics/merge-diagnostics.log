@@ -1,0 +1,40 @@
+From https://github.com/faz17/OwnTV
+ * branch              integration/tv-jan01-resolutions -> FETCH_HEAD
+From https://github.com/ahXN00/OwnTV
+ * tag                 v5.3.0     -> FETCH_HEAD
+HEAD is now at 67ae010d Repair TV literal inventory after upstream merge
+Auto-merging README.md
+Auto-merging app/src/main/java/tv/own/owntv/features/epg/GuideStage.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/home/HomeScreen.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/live/LiveScreen.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/live/LiveStage.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt
+CONFLICT (content): Merge conflict in app/src/main/java/tv/own/owntv/features/live/LiveViewModel.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/more/MorePages.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/settings/BackupScreen.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/settings/BackupViewModel.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/settings/SettingsStage.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/setup/SetupWizard.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/shell/OwnTVShell.kt
+CONFLICT (content): Merge conflict in app/src/main/java/tv/own/owntv/features/shell/OwnTVShell.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/shell/components/SettingsScreen.kt
+Auto-merging app/src/main/java/tv/own/owntv/features/sports/SportsSettingsScreen.kt
+Auto-merging app/src/main/java/tv/own/owntv/player/PlayerHud.kt
+CONFLICT (content): Merge conflict in app/src/main/java/tv/own/owntv/player/PlayerHud.kt
+Auto-merging app/src/main/java/tv/own/owntv/player/PlayerHudChrome.kt
+CONFLICT (content): Merge conflict in app/src/main/java/tv/own/owntv/player/PlayerHudChrome.kt
+Auto-merging app/src/main/java/tv/own/owntv/player/PlayerHudDialogs.kt
+Auto-merging app/src/main/java/tv/own/owntv/ui/components/ChannelLogoTile.kt
+Auto-merging tools/i18n/safe_literals.txt
+CONFLICT (content): Merge conflict in tools/i18n/safe_literals.txt
+Automatic merge failed; fix conflicts and then commit the result.
+From https://github.com/faz17/OwnTV
+ * branch              integration/tv-jan01-resolutions -> FETCH_HEAD
+[detached HEAD 73ecde05] Integrate official v5.3.0 preserving customized baseline
+To https://github.com/faz17/OwnTV
+ ! [rejected]          HEAD -> integration/tv-jan01-candidate (non-fast-forward)
+error: failed to push some refs to 'https://github.com/faz17/OwnTV'
+hint: Updates were rejected because a pushed branch tip is behind its remote
+hint: counterpart. If you want to integrate the remote changes, use 'git pull'
+hint: before pushing again.
+hint: See the 'Note about fast-forwards' in 'git push --help' for details.
