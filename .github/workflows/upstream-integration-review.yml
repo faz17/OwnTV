@@ -40,7 +40,7 @@ jobs:
           PY
           git restore --source=67ae010d7c1e1c36eb5655a092634d4f269b2eb3 --staged --worktree .github/workflows
           git commit -m "Integrate official v5.3.0 preserving customized baseline"
-          git push origin HEAD:refs/heads/integration/tv-jan01-candidate
+          git checkout --detach origin/integration/tv-jan01-candidate
       - uses: actions/checkout@v4
         with:
           repository: faz17/OwnTV_Core
