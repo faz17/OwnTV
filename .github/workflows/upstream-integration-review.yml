@@ -13,34 +13,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Apply reviewed resolutions
+      - name: Checkout corrected integration candidate
         run: |
-          set -euo pipefail
-          exec > >(tee "$RUNNER_TEMP/merge-diagnostics.log") 2>&1
+          git fetch origin integration/tv-jan01-candidate
+          git checkout --detach 017f25541ddc1f04136de03606ea1e29647ab1de
           git config user.name "OwnTV integration"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git fetch origin integration/tv-jan01-resolutions
-          git fetch https://github.com/ahXN00/OwnTV.git refs/tags/v5.3.0
-          git checkout --detach 67ae010d7c1e1c36eb5655a092634d4f269b2eb3
-          git config merge.conflictStyle diff3
-          git merge --no-ff --no-commit e4e5c508ca164a6896b22ac814548e23e4d7ea40 || test -f .git/MERGE_HEAD
-          git show FETCH_HEAD:README.md >/dev/null || true
-          git fetch origin integration/tv-jan01-resolutions
-          git show FETCH_HEAD:.integration-review/manifest.json > "$RUNNER_TEMP/manifest.json"
-          python3 - <<'PY'
-          import json, os, subprocess, pathlib
-          m=json.load(open(os.environ["RUNNER_TEMP"]+"/manifest.json"))
-          expected={c["path"] for c in m["conflicts"]}
-          actual=set(subprocess.check_output(["git","diff","--name-only","--diff-filter=U"],text=True).splitlines())
-          assert expected==actual,(expected,actual)
-          for c in m["conflicts"]:
-              p=pathlib.Path(c["path"])
-              p.write_bytes(subprocess.check_output(["git","show","FETCH_HEAD:.integration-resolutions/"+c["report"]]))
-              subprocess.run(["git","add",str(p)],check=True)
-          PY
-          git restore --source=67ae010d7c1e1c36eb5655a092634d4f269b2eb3 --staged --worktree .github/workflows
-          git commit -m "Integrate official v5.3.0 preserving customized baseline"
-          git checkout --detach origin/integration/tv-jan01-candidate
       - uses: actions/checkout@v4
         with:
           repository: faz17/OwnTV_Core
