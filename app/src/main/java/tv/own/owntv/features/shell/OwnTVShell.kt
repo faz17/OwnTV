@@ -732,7 +732,7 @@ fun OwnTVShell(
     val expandPlayer = {
         // Before the mode flips, so the HUD's first frame already shows the channel playing, not the
         // row last highlighted behind the mini player.
-        liveVm.onPlayerMode(mini = false, open = true)
+        liveVm.onPlayerMode(behindList = false, open = true)
         restoreFocus = false
         if (zapSource == MainSection.FILES && player.currentMeta.value.kind == tv.own.owntv.player.MediaKind.AUDIO) {
             playerMode = PlayerMode.AUDIO_HUD
@@ -741,8 +741,10 @@ fun OwnTVShell(
             playerMode = PlayerMode.FULLSCREEN
         }
     }
-    // Every other mode change (the mini player opening, the player closing) reaches Live TV here.
-    LaunchedEffect(playerMode) { liveVm.onPlayerMode(mini = playerMode == PlayerMode.MINI, open = playerMode != PlayerMode.NONE) }
+    // Every other mode change (the mini player or audio only opening, the player closing) reaches Live TV here.
+    LaunchedEffect(playerMode) {
+        liveVm.onPlayerMode(behindList = playerMode == PlayerMode.MINI || playerMode == PlayerMode.AUDIO, open = playerMode != PlayerMode.NONE)
+    }
     val exitPlayer = {
         // Flush the resume position BEFORE the stream is torn down — stop() drops the loaded item's
         // identity, after which neither view model can tell the position was theirs. Both calls are
@@ -1419,7 +1421,7 @@ fun OwnTVShell(
                     homeVm.stopPreview()
                     // Live TV set to play externally → the channel went to another app;
                     // don't mount the fullscreen player over it.
-                    if (playerMode != PlayerMode.MINI && !liveVm.externalPlayerOn.value) playerMode = PlayerMode.FULLSCREEN
+                    if (playerMode != PlayerMode.MINI && (!liveVm.externalPlayerOn.value || ch.drmConfig != null)) playerMode = PlayerMode.FULLSCREEN
                 }
                 Box(
                     modifier = Modifier.weight(1f).fillMaxWidth()
@@ -1510,9 +1512,9 @@ fun OwnTVShell(
                             seriesVm = seriesVm,
                             // Skip the fullscreen player when the global external-player toggle is on
                             // (mounting it spins up mpv even though playback went to the external app).
-                            onPlayMovie = { id, pos -> scope.launch { if (movieVm.playByIdAsync(id, pos) && !movieVm.externalPlayerOn.value) openFullscreen(MainSection.MOVIES) } },
-                            onPlayEpisode = { seriesId, epId, pos -> scope.launch { if (seriesVm.playFromHomeAsync(seriesId, epId, pos) && !seriesVm.externalPlayerOn.value) openFullscreen(MainSection.SERIES) } },
-                            onPlayChannel = { id, zap -> scope.launch { if (liveVm.ensurePlayingByIdAsync(id, zap)) openFullscreen(MainSection.LIVE_TV) } },
+                            onPlayMovie = { id, pos -> scope.launch { movieVm.playByIdAsync(id, pos) { openFullscreen(MainSection.MOVIES) } } },
+                            onPlayEpisode = { seriesId, epId, pos -> scope.launch { seriesVm.playFromHomeAsync(seriesId, epId, pos) { openFullscreen(MainSection.SERIES) } } },
+                            onPlayChannel = { id, zap, key -> scope.launch { if (liveVm.ensurePlayingByIdAsync(id, zap, key)) openFullscreen(MainSection.LIVE_TV) } },
                             onActivateTrending = { selected, onUnavailable ->
                                 scope.launch {
                                     when (val current = homeVm.revalidateTrendingItem(selected)) {
@@ -2490,7 +2492,7 @@ fun OwnTVShell(
         onWatch = { channelId ->
             scope.launch {
                 // Live TV set to play externally: the channel went to another app, no player to open.
-                if (liveVm.ensurePlayingByIdAsync(channelId) && !liveVm.externalPlayerOn.value) openFullscreen(MainSection.LIVE_TV)
+                if (liveVm.ensurePlayingByIdAsync(channelId)) openFullscreen(MainSection.LIVE_TV)
             }
         },
         say = localSubToast::show,

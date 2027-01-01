@@ -102,6 +102,7 @@ import tv.own.owntv.player.OwnTVPlayer
 import tv.own.owntv.ui.components.OwnTVIcon
 import tv.own.owntv.core.live.LiveTimeshift
 import tv.own.owntv.core.live.LiveKey
+import tv.own.owntv.core.live.isDeletedFrom
 import tv.own.owntv.core.live.LiveBuiltIns
 import tv.own.owntv.core.live.liveLandingKey
 import tv.own.owntv.features.search.positionOf
@@ -681,9 +682,9 @@ class LiveViewModel(
     val playingChannel: ChannelEntity? get() = miniPlaying ?: _previewChannel.value
 
     /** The shell's player mode: [mini] while the mini player is up, [open] while any player is. */
-    fun onPlayerMode(mini: Boolean, open: Boolean) {
-        miniOpen = mini
-        if (mini) return
+    fun onPlayerMode(behindList: Boolean, open: Boolean) {
+        miniOpen = behindList
+        if (behindList) return
         val playing = miniPlaying ?: return
         miniPlaying = null
         if (open && _previewChannel.value?.id != playing.id) _previewChannel.value = playing
@@ -1601,6 +1602,11 @@ class LiveViewModel(
     val peekKey: StateFlow<LiveKey?> = peek.key
 
     init {
+        // Deleting the open custom category left it selected: the heading fell back to the first row over an
+        // empty list. Judged only when the categories change, so a restore after a profile switch stands.
+        viewModelScope.launch {
+            customOnceRead.filterNotNull().collect { if (_selected.value.isDeletedFrom(it)) _selected.value = LiveKey.All }
+        }
         viewModelScope.launch { sealedCategoryIds.collect { peek.dropCategories(it) } }
     }
 
@@ -2086,6 +2092,10 @@ class LiveViewModel(
     val externalPlayerOn: StateFlow<Boolean> = settings.externalPlayerLive
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
+    /** Whether [channel] plays in OwnTV itself: a protected one always does, no other app gets its licence. */
+    suspend fun opensInApp(channel: ChannelEntity): Boolean =
+        channel.drmConfig != null || !settings.externalPlayerLive.first()
+
     /** Hand [channel] to an external app (VLC, MX Player). Used by the Live TV long-press menu, and by
      *  [playChannel] when Live TV's external-player default is on. Stalker channels store a portal
      *  cmd rather than a URL, so it's resolved first — an external app can't mint one. */
@@ -2167,7 +2177,7 @@ class LiveViewModel(
         // History is still recorded, so the channel shows up in History/Recently watched either way.
         // A protected channel stays in-app whatever this setting says: no standard intent extra
         // carries a licence URL, so the external player would open it and fail immediately.
-        if (!forceInternal && externalPlayerOn.value && channel.drmConfig == null) { playExternal(channel); return }
+        if (!forceInternal && !opensInApp(channel)) { playExternal(channel); return }
         tuned(channel)
         clearTimeshift() // normal live = not timeshifted
         _catchupActive.value = false // tuning live ends any archive playback the HUD was showing
@@ -2210,17 +2220,18 @@ class LiveViewModel(
 
     /** Open a channel from a caller-owned rail (for example Home favorites), preserving that rail as the
      *  playback browse/zap context instead of replacing it with provider-category metadata. A channel in
-     *  a locked category, or one that is gone, does not open: false. */
-    suspend fun ensurePlayingByIdAsync(channelId: Long, zapChannels: List<ChannelEntity> = emptyList()): Boolean {
+     *  a locked category, or one that is gone, does not open: false. [key] names the rail; null is a list
+     *  with no name of its own. */
+    suspend fun ensurePlayingByIdAsync(channelId: Long, zapChannels: List<ChannelEntity> = emptyList(), key: LiveKey? = null): Boolean {
         val channel = channelDao.getById(channelId)?.takeUnless { customize.sealsCategory(settings.activeProfileId.first(), it.categoryId) } ?: return false
         if (zapChannels.isEmpty()) {
             // A single Home "continue watching" tile has no browse rail of its own.
             zapList.armFor(channel)
         } else {
-            zapList.armFromBrowse(zapChannels, title = null, key = null, categoryId = null)
+            zapList.armFromBrowse(zapChannels, title = null, key = key, categoryId = null)
         }
         ensurePlaying(channel)
-        return true
+        return opensInApp(channel)
     }
 
     private var historyJob: Job? = null

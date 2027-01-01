@@ -93,6 +93,7 @@ import tv.own.owntv.core.model.HomeLiveRowMode
 import tv.own.owntv.core.model.HomeRow
 import tv.own.owntv.core.model.HomeTrendingStyle
 import tv.own.owntv.core.trending.ProviderVariantParser
+import tv.own.owntv.core.live.LiveKey
 import tv.own.owntv.features.shell.components.MediaDetailsScreen
 import tv.own.owntv.features.shell.components.MediaDetailsUi
 import tv.own.owntv.features.shell.components.VodOptionsMenu
@@ -146,6 +147,37 @@ private val CompactHeroHeight = 228.mpx - RowGap
 /** Where the rows start when there is no hero: just below the top-right cluster. */
 private val NoHeroTop = 110.mpx
 
+/**
+ * Room kept below a focused row in Home's LazyColumn, so the 1.08 lift of a focused poster (around
+ * 50% 40%) does not push the title under it past the bottom of the screen. A 196×294 poster card
+ * with its title is ~329 design px tall, so the lift adds ~16 px below its layout bounds; 24 also
+ * covers StageStill's slightly shorter card. The outer list still only scrolls as far as needed.
+ */
+private val FocusedPosterBottomReserve = 24.mpx
+
+/**
+ * Room kept above a focused row on the way up: its heading, below the clock and the buttons in the top-right
+ * corner. No more than the first row has without a hero ([NoHeroTop] and the heading), which cannot move.
+ */
+private val FocusedRowTopReserve = 160.mpx
+
+/**
+ * How far Home's outer LazyColumn should scroll to bring a row on screen. Unlike the TV default it
+ * does not pin the row a third of the way down: it scrolls only the minimum needed, leaving
+ * [bottomReserve] clear below the row for the focused poster's lift, and [topReserve] above it for its
+ * heading as far as there is room. A row that cannot fit with the bottom reserve aligns its top to the
+ * viewport instead.
+ */
+internal fun homeScrollDistance(offset: Float, size: Float, containerSize: Float, bottomReserve: Float, topReserve: Float): Float {
+    val trailing = offset + size + bottomReserve - containerSize
+    return when {
+        size + bottomReserve > containerSize -> if (offset >= 0f && trailing <= 0f) 0f else offset
+        trailing > 0f -> trailing
+        offset < topReserve -> maxOf(offset - topReserve, trailing)
+        else -> 0f
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HomeScreen(
@@ -155,7 +187,7 @@ fun HomeScreen(
     seriesVm: SeriesViewModel,
     onPlayMovie: (movieId: Long, positionMs: Long) -> Unit,
     onPlayEpisode: (seriesId: Long, episodeId: Long, positionMs: Long) -> Unit,
-    onPlayChannel: (channelId: Long, zapChannels: List<ChannelEntity>) -> Unit,
+    onPlayChannel: (channelId: Long, zapChannels: List<ChannelEntity>, key: LiveKey) -> Unit,
     onActivateTrending: (TrendingHomeItem, onUnavailable: () -> Unit) -> Unit,
     onOpenMovie: (MovieEntity) -> Unit,
     onOpenSeries: (SeriesEntity) -> Unit,
@@ -349,24 +381,21 @@ fun HomeScreen(
     // Scroll only as far as the focused row needs to be fully on screen (focus on Favourite
     // channels leaves Keep watching and the folded title where they are). The TV default instead pins
     // the focused item a third of the way down, which slid the whole page up on every ▼. The hero
-    // itself never scrolls.
-    val homeBringIntoViewSpec = remember {
+    // itself never scrolls. Keep a little bottom room for the poster lift so its title is not clipped.
+    val density = LocalDensity.current
+    val homeBringIntoViewSpec = remember(density) {
+        val bottomReserve = with(density) { FocusedPosterBottomReserve.toPx() }
+        val topReserve = with(density) { FocusedRowTopReserve.toPx() }
         object : BringIntoViewSpec {
             override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
                 if (heroFocused.value) return 0f
-                val trailing = offset + size - containerSize
-                return when {
-                    offset >= 0f && trailing <= 0f -> 0f
-                    offset < 0f || size > containerSize -> offset
-                    else -> trailing
-                }
+                return homeScrollDistance(offset, size, containerSize, bottomReserve, topReserve)
             }
         }
     }
     // The rows inside read the spec above too, and flush to the row's own edge the last card (scaled up,
     // with its ring) ran off the screen. Across a row, keep the card inside the row's padding instead:
     // [contentStart] before it, the 64 every row ends with after it.
-    val density = LocalDensity.current
     val rowBringIntoViewSpec = remember(contentStart, density) {
         val before = with(density) { contentStart.toPx() }
         val after = with(density) { 64.mpx.toPx() }
@@ -560,7 +589,7 @@ fun HomeScreen(
                                         when (item) {
                                             is HeroItem.MovieHero -> onPlayMovie(item.movie.id, item.positionMs)
                                             is HeroItem.SeriesHero -> onPlayEpisode(item.series.id, item.episode.id, item.positionMs)
-                                            is HeroItem.LiveHero -> onPlayChannel(item.channel.id, state.recentLive)
+                                            is HeroItem.LiveHero -> onPlayChannel(item.channel.id, state.recentLive, LiveKey.History)
                                         }
                                     },
                                     track = track,
@@ -590,7 +619,7 @@ fun HomeScreen(
                                 mode = state.config.recentLiveMode,
                                 channels = state.recentLive,
                                 guide = state.recentGuide,
-                                onChannelClick = onPlayChannel,
+                                onChannelClick = { id, zap -> onPlayChannel(id, zap, LiveKey.History) },
                                 onFocus = onNonHeroFocused,
                                 firstItemFocusRequester = firstItemFocusRequester,
                                 start = contentStart,
@@ -603,7 +632,7 @@ fun HomeScreen(
                                 mode = state.config.favoriteLiveMode,
                                 channels = state.favoriteLive,
                                 guide = state.favoriteGuide,
-                                onChannelClick = onPlayChannel,
+                                onChannelClick = { id, zap -> onPlayChannel(id, zap, LiveKey.Favorites) },
                                 onFocus = onNonHeroFocused,
                                 firstItemFocusRequester = firstItemFocusRequester,
                                 start = contentStart,

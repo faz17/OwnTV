@@ -55,6 +55,13 @@ if [[ -d $patches ]]; then
     if command -v cygpath >/dev/null; then core=$(cygpath -m "$core"); fi
 fi
 
+# The main build's Gradle and Kotlin processes still hold their memory. A second pair beside them is
+# more than the CI machine has, and it shuts down in the middle of the build.
+if [[ -n ${GITHUB_ACTIONS:-} ]]; then
+    ./gradlew --stop
+    pkill -f KotlinCompileDaemon || true
+fi
+
 variant=release
 if [[ -z ${KEYSTORE_FILE:-} ]]; then variant=debug; fi
 (
@@ -72,7 +79,8 @@ tools=$(ls -d "$sdk"/build-tools/* | sort -V | tail -n1)
 signer="$tools/apksigner"
 if [[ -f $signer.bat ]]; then signer+=.bat; fi
 certificate() {
-    "$signer" verify --print-certs "$1" | grep '^Signer #[0-9]* certificate SHA-256 digest:'
+    # "Signer #1 certificate ..." up to build tools 36, "V2 Signer: certificate ..." from 37 on.
+    "$signer" verify --print-certs "$1" | grep -oE 'certificate SHA-256 digest: [0-9a-f]{64}' | sort -u
 }
 
 mkdir -p dist

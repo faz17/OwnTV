@@ -33,7 +33,7 @@ paging = "3.5.1"
 # Bumped to 1.11.0: AudioTrack init + HLS live timestamp/refresh fixes, TTML timing, MPEG-TS DTS-HD.
 # Two defaults changed here: playback now uses dynamic scheduling instead of a fixed interval, and
 # the default PCM buffer is a fixed 500ms — both are felt by the forced-stereo DefaultAudioSink path.
-media3 = "1.11.1"
+media3 = "1.11.2"
 
 # Installs the APK's merged baseline profiles (Compose/Media3/library-shipped) into ART at
 # install/boot time. Essential for a sideloaded app: without it, baseline profiles only ever
@@ -79,7 +79,7 @@ espressoCore = "3.7.0"
 # Both artifacts always ship on the same version; never split them. Bumping this is how the TV app
 # takes a core change. For local work, owntv.corePath in ~/.gradle/gradle.properties substitutes
 # core's source for these artifacts, and this number is then ignored.
-owntvCore = "1.0.73"
+owntvCore = "1.0.74"
 
 [libraries]
 # The shared engine, from its own repository

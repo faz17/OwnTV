@@ -308,6 +308,10 @@ fun PlayerHud(
     // The timeline, and whether the next reveal of the controls lands on it rather than Play.
     val seekFocus = remember { FocusRequester() }
     var focusSeekOnShow by remember { mutableStateOf(false) }
+    // The tool a menu was opened from, so closing the menu goes back to it rather than to Play.
+    val toolsFocus = remember { FocusRequester() }
+    var returnToTool by remember { mutableStateOf(false) }
+    val keepTool = { returnToTool = runCatching { toolsFocus.saveFocusedChild() }.getOrDefault(false) }
 
     // Next-episode countdown card (VOD queues only): appears in the last ~30s before the automatic
     // advance (which fires at duration − 8s), counts down to it, and offers Play now / Cancel.
@@ -521,10 +525,13 @@ fun PlayerHud(
         if (controlsVisible) {
             val toSeek = focusSeekOnShow
             focusSeekOnShow = false
+            val toTool = returnToTool
+            returnToTool = false
             when {
                 error != null -> runCatching { retryFocus.requestFocus() }
                 // Falls back to Play when no timeline is drawn after all (no duration yet, say).
                 toSeek -> runCatching { seekFocus.requestFocus() }.onFailure { runCatching { playFocus.requestFocus() } }
+                toTool && runCatching { toolsFocus.restoreFocusedChild() }.getOrDefault(false) -> Unit
                 isLive && sources != null -> {
                     if (!runCatching { sourcesFocus.requestFocus() }.getOrDefault(false)) {
                         runCatching { playFocus.requestFocus() }
@@ -543,9 +550,9 @@ fun PlayerHud(
     val okPress = remember { PlayerOkPressTracker() }
     val dispatchPlayerShortcut: (RemoteShortcutAction) -> Unit = { action ->
         when (action) {
-            RemoteShortcutAction.OPEN_SUBTITLE_CONTROLS -> { controlsVisible = true; dialog = HudDialog.SUBS }
-            RemoteShortcutAction.OPEN_AUDIO_CONTROLS -> { controlsVisible = true; dialog = HudDialog.AUDIO }
-            RemoteShortcutAction.OPEN_ASPECT_CONTROLS -> { controlsVisible = true; dialog = HudDialog.ZOOM }
+            RemoteShortcutAction.OPEN_SUBTITLE_CONTROLS -> { keepTool(); controlsVisible = true; dialog = HudDialog.SUBS }
+            RemoteShortcutAction.OPEN_AUDIO_CONTROLS -> { keepTool(); controlsVisible = true; dialog = HudDialog.AUDIO }
+            RemoteShortcutAction.OPEN_ASPECT_CONTROLS -> { keepTool(); controlsVisible = true; dialog = HudDialog.ZOOM }
             RemoteShortcutAction.TOGGLE_PLAYBACK_INFO -> showInfo = !showInfo
             else -> remoteShortcuts.dispatch(action)
         }
@@ -811,16 +818,17 @@ fun PlayerHud(
 
                 BottomBar(
                     seekFocus = seekFocus,
+                    toolsFocus = toolsFocus,
                     player = player, isLive = isLive, position = { position.value }, duration = duration,
                     volume = volume, audioCount = audioCount, subCount = subCount, zoomMode = zoomMode,
                     speedLabel = formatSpeed(speed),
                     onScrubLive = onScrubLive, timeshiftOffset = timeshiftOffset, goLive = goLive,
                     liveProgrammes = liveProgrammes,
                     liveGaps = liveGaps,
-                    onOpenJumpBack = if (onJumpBack != null || onOpenArchive != null) { { hudScope.launch { if (onOpenArchive?.invoke() != true) dialog = HudDialog.JUMP_BACK } } } else null,
+                    onOpenJumpBack = if (onJumpBack != null || onOpenArchive != null) { { keepTool(); hudScope.launch { if (onOpenArchive?.invoke() != true) dialog = HudDialog.JUMP_BACK } } } else null,
                     jumpBackIsArchive = catchupOpensArchive,
                     onPreviousChannel = onPreviousChannel,
-                    onOtherChannels = onOtherChannels, otherChannelsCount = otherChannelsCount,
+                    onOtherChannels = onOtherChannels?.let { open -> { keepTool(); open() } }, otherChannelsCount = otherChannelsCount,
                     hasSources = sources != null,
                     sourcesFocus = sourcesFocus,
                     onReorderingChanged = { movingControls = it },
@@ -851,7 +859,7 @@ fun PlayerHud(
                         engineFlash++
                     },
                     favorite = favorite, onToggleFavorite = onToggleFavorite,
-                    onOpenDialog = { dialog = it }, onPip = onPip, onAudioMode = onAudioMode,
+                    onOpenDialog = { keepTool(); dialog = it }, onPip = onPip, onAudioMode = onAudioMode,
                     onMultiview = onMultiview, onRecordThis = onRecordThis, recordingThis = recordingThis, onBack = onBack,
                     modifier = Modifier.align(Alignment.BottomStart),
                 )

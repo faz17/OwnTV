@@ -170,7 +170,7 @@ internal fun TopBar(
                 }
                 below?.invoke()
             } else {
-                if (showTitleArt && titleArt != null) {
+                if (showTitleArt) {
                     tv.own.owntv.ui.stage.StageTitleArt(
                         url = titleArt,
                         contentDescription = if (episode) meta.subtitle else displayTitle,
@@ -401,6 +401,7 @@ internal fun BottomBar(
     onMultiview: (() -> Unit)? = null, onRecordThis: (() -> Unit)? = null, recordingThis: Boolean = false,
     /** Given to whichever timeline is drawn, so Left/Right with the controls hidden can land on it. */
     seekFocus: FocusRequester? = null,
+    toolsFocus: FocusRequester,
     onBack: () -> Unit,
 ) {
     // Changes only while rewound into the archive. The film position is read lower still, by
@@ -495,7 +496,7 @@ internal fun BottomBar(
         }
         if (moving != null) Text(stringResource(R.string.tv_hud_reorder),
             style = tv.own.owntv.ui.theme.stageText(18, 600), color = hudAccent)
-        Column(Modifier.fillMaxWidth().focusGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.fillMaxWidth().focusRequester(toolsFocus).focusGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (rowSize > 0) visible.chunked(rowSize).forEach { row ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
                     row.forEach { control ->

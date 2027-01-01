@@ -208,8 +208,9 @@ Jellyfin servers appear in the playlist switcher. OwnTV can sign in with Quick C
 ### 3.1 Home
 
 **Now Trending** opens Home: 4–10 current TMDB titles, shown only after matching titles the active
-provider can actually play. The TMDB chart is re-fetched per source on a randomised 5–8 day schedule,
-while matching re-runs every sync at no API cost, so new catalogue titles surface the same day. In the
+provider can actually play. Asked directly, the TMDB chart is loaded again at every playlist
+sync (playlists synced within an hour share one load); over the Worker relay it keeps a randomised 5–8 day
+schedule. Matching re-runs every sync at no API cost, so new catalogue titles surface the same day. In the
 default **Full-bleed** layout it is one title over its dissolving backdrop — rank, *In your playlist*,
 title, year, genres, runtime or seasons, rating, synopsis, and Play / Trailer / All versions (with a
 count) / details / favourite — with a pager underneath (◀ ▶ change the title; auto-advance pauses while
@@ -648,7 +649,7 @@ place and then adds what changed since. Nothing is uninstalled and no user data 
 | Language | Kotlin 2.5.0 (no `kotlin-android` plugin; the Compose compiler plugin pulls the Kotlin Gradle plugin to this version) |
 | Build | AGP 9.5.3 / Gradle 9.9.4, KSP2 2.3.16, JDK 25 |
 | UI | Jetpack Compose for TV (`androidx.tv:tv-material` 1.1.0), Compose BOM 2026.12.00 |
-| Media | libmpv (FFmpeg) — `tv.own.owntv:libmpv`, OwnTV's own build (newest mpv + FFmpeg 9, monthly) · ExoPlayer/Media3 1.11.1 |
+| Media | libmpv (FFmpeg) — `tv.own.owntv:libmpv`, OwnTV's own build (newest mpv + FFmpeg 9, monthly) · ExoPlayer/Media3 1.11.2 |
 | Database | Room 2.8.5 + Paging 3.5.1 + FTS4 (WAL) |
 | DI | Koin 4.2.2 |
 | Networking | OkHttp 5 — the panel-facing client is pinned to HTTP/1.1 for flaky IPTV panels, while the image client keeps h2 so poster grids multiplex on one connection |
