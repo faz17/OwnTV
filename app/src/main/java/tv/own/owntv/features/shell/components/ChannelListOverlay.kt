@@ -21,6 +21,10 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -96,6 +100,7 @@ fun ChannelListOverlay(
     modifier: Modifier = Modifier,
     nowProgrammes: Map<Long, XtEpgEntry> = emptyMap(),
     nowPlaying: Map<Long, String> = emptyMap(),
+    onVisibleChannels: (List<ChannelEntity>) -> Unit = {},
     favoriteIds: Set<Long> = emptySet(),
     playlistMarks: Map<Long, PlaylistMark> = emptyMap(),
     title: String? = null,
@@ -136,6 +141,7 @@ fun ChannelListOverlay(
             onSelect = onSelect,
             nowProgrammes = nowProgrammes,
             nowPlaying = nowPlaying,
+            onVisibleChannels = onVisibleChannels,
             favoriteIds = favoriteIds,
             playlistMarks = playlistMarks,
             title = title,
@@ -181,6 +187,7 @@ internal fun ChannelListPanel(
     modifier: Modifier = Modifier,
     nowProgrammes: Map<Long, XtEpgEntry> = emptyMap(),
     nowPlaying: Map<Long, String> = emptyMap(),
+    onVisibleChannels: (List<ChannelEntity>) -> Unit = {},
     favoriteIds: Set<Long> = emptySet(),
     playlistMarks: Map<Long, PlaylistMark> = emptyMap(),
     title: String? = null,
@@ -194,6 +201,7 @@ internal fun ChannelListPanel(
     guide: ChannelListGuide? = null,
 ) {
     val layoutDirection = LocalLayoutDirection.current
+    val onVisible by rememberUpdatedState(onVisibleChannels)
     val history = watchedAt != null
     val playingIndex = remember(channels, currentId) { channels.indexOfFirst { it.id == currentId } }
     val listState = rememberLazyListState()
@@ -202,15 +210,14 @@ internal fun ChannelListPanel(
     var focusedIndex by remember(channels, entryIndex) { mutableIntStateOf(entryIndex) }
     var listFocused by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    // Time left, progress and "watched 5 min ago" move with the clock while the list stays open.
-    val nowMs = tv.own.owntv.features.live.rememberMinuteClock()
-    // Only the rows on screen: an "All channels" list can hold tens of thousands, and a channel whose
-    // guide had nothing on when the list opened must still show what starts while it stays open.
-    val openedAt = remember { nowMs }
-    LaunchedEffect(nowMs) {
-        if (nowMs == openedAt) return@LaunchedEffect
-        val onScreen = listState.layoutInfo.visibleItemsInfo.mapNotNull { channels.getOrNull(it.index) }
-        if (onScreen.isNotEmpty()) onMinute(onScreen)
+    // Only request guide programmes for the LazyColumn rows on screen, including
+    // additional Favorites that become visible as the user scrolls.
+    LaunchedEffect(listState, channels) {
+        snapshotFlow {
+            listState.layoutInfo.visibleItemsInfo.mapNotNull { item -> channels.getOrNull(item.index) }
+        }.distinctUntilChanged().collect { visible ->
+            if (visible.isNotEmpty()) onVisible(visible)
+        }
     }
     val settingsVm: SettingsViewModel = koinViewModel()
     val chNavEnabled by settingsVm.chNavEnabled.collectAsStateWithLifecycle()
@@ -318,8 +325,8 @@ internal fun ChannelListPanel(
         ) {
             itemsIndexed(channels, key = { _, ch -> ch.id }) { index, ch ->
                 val isPlaying = index == playingIndex
+                val nowMs = remember { System.currentTimeMillis() }
                 LiveStageRow(
-                    nowMs = nowMs,
                     channel = ch,
                     name = ProviderTags.parse(ch.name),
                     now = nowProgrammes[ch.id],

@@ -59,7 +59,7 @@ fun UpdateStatusToast(onDone: () -> Unit, onViewChangelog: () -> Unit, modifier:
         modifier = modifier
             // The Stage glass card, as the top-right pills.
             .padding(top = 40.mpx, end = 40.mpx)
-            .widthIn(min = 460.mpx, max = 680.mpx)
+            .widthIn(min = 560.mpx, max = 880.mpx)
             .stageGlass(26.mpx, overContent = true)
             .padding(horizontal = 26.mpx, vertical = 20.mpx)
             .focusGroup(),
@@ -88,9 +88,8 @@ fun UpdateStatusToast(onDone: () -> Unit, onViewChangelog: () -> Unit, modifier:
                 )
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    // "What's New" opens the full changelog dialog (same view the manual check uses);
-                    // both update paths show the changelog before downloading.
-                    tv.own.owntv.ui.stage.StageButton(stringResource(R.string.update_whats_new), onClick = onViewChangelog, height = 52.mpx, textSize = 18, tinted = true, modifier = Modifier.focusRequester(focus))
+                    tv.own.owntv.ui.stage.StageButton(stringResource(R.string.update_now), onClick = { manager.downloadAndInstall() }, height = 52.mpx, textSize = 18, tinted = true, modifier = Modifier.focusRequester(focus))
+                    tv.own.owntv.ui.stage.StageButton(stringResource(R.string.update_whats_new), onClick = onViewChangelog, height = 52.mpx, textSize = 18)
                     tv.own.owntv.ui.stage.StageButton(stringResource(R.string.update_later), onClick = onDone, height = 52.mpx, textSize = 18)
                 }
             }

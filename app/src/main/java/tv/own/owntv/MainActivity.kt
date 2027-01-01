@@ -28,6 +28,9 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import org.koin.android.ext.android.get
 import org.koin.android.ext.android.inject
 import org.koin.androidx.compose.koinViewModel
@@ -49,6 +52,9 @@ import tv.own.owntv.ui.theme.LocalBlurredBackdrop
 import tv.own.owntv.ui.theme.LocalGlass
 import tv.own.owntv.ui.theme.LocalUiFontScaleFactor
 import tv.own.owntv.ui.theme.OwnTVTheme
+import tv.own.owntv.ui.theme.TvReadabilityProfile
+import tv.own.owntv.ui.theme.LocalTvReadabilityProfile
+import tv.own.owntv.ui.theme.LocalTvReadabilitySetter
 import tv.own.owntv.core.theme.UiFontScale
 import tv.own.owntv.core.theme.UiZoom
 
@@ -97,6 +103,8 @@ open class MainActivity : ComponentActivity() {
     private var startupSettled = false
     private var shellStarted = false
 
+    private val refreshSettings: tv.own.owntv.core.settings.SettingsRepository by inject()
+    private val autoRefresh: tv.own.owntv.core.sync.AutoRefresh by inject()
     private val player: tv.own.owntv.player.OwnTVPlayer by inject()
     private val engines: tv.own.owntv.player.PlaybackEngines by inject()
     private val visibility: tv.own.owntv.core.player.PlaybackVisibilityWatch by inject()
@@ -174,7 +182,7 @@ open class MainActivity : ComponentActivity() {
         visibility.activityStarted()
         // Staleness-based auto refresh on resume (interval modes only — STARTUP is cold-start only). The
         // ViewModel throttles this internally so a quick toggle doesn't re-run the check.
-        shellViewModel.checkAutoRefresh(includeStartup = false)
+        lifecycleScope.launch { autoRefresh.check(includeStartup = false) }
     }
 
     /**
@@ -247,6 +255,11 @@ open class MainActivity : ComponentActivity() {
             }
             return
         }
+        lifecycleScope.launch {
+            DatabaseUpgrade.running.first { !it }
+            refreshSettings.activeProfileId.first { it >= 0 }
+            autoRefresh.check(includeStartup = true)
+        }
         tv.own.owntv.features.pip.PictureInPictureWindow.attach(this, get())
         // The window only pauses the activity, so onStop's relock never runs while it is open: going into
         // it is leaving the app, and a channel from a category the PIN opened stops there too.
@@ -292,6 +305,16 @@ open class MainActivity : ComponentActivity() {
             val focusHighlightWidth by viewModel.focusHighlightWidth.collectAsStateWithLifecycle()
             val uiZoomPercent by viewModel.uiZoomPercent.collectAsStateWithLifecycle()
             val fontCustomization by viewModel.fontCustomization.collectAsStateWithLifecycle()
+            val readabilityPrefs = remember {
+                getSharedPreferences("owntv_tv_readability", android.content.Context.MODE_PRIVATE)
+            }
+            var tvReadability by remember {
+                mutableStateOf(TvReadabilityProfile.fromStored(readabilityPrefs.getString("profile", null)))
+            }
+            val onSetTvReadability: (TvReadabilityProfile) -> Unit = { value ->
+                readabilityPrefs.edit().putString("profile", value.name).apply()
+                tvReadability = value
+            }
             val animationLevel by viewModel.animationLevel.collectAsStateWithLifecycle()
             // Animations Off also stills the launch screen. Android shows it before the app runs, so the
             // choice can only be handed over for the next launch, and only from Android 13 on.
@@ -347,6 +370,12 @@ open class MainActivity : ComponentActivity() {
             LaunchedEffect(loadedProfileId != null) {
                 if (loadedProfileId != null) Perf.stamp("profile-id-loaded")
             }
+            val reuseLastProfile by refreshSettings.tvReuseLastProfile.collectAsStateWithLifecycle(initialValue = false)
+            val reuseEligible = reuseLastProfile && profilesLoaded && !switchProfileRequested && !addingProfile &&
+                loadedProfileId != null && profiles.any { it.id == loadedProfileId && it.pinHash == null }
+            LaunchedEffect(reuseEligible, loadedProfileId, authenticatedProfileId) {
+                if (reuseEligible && authenticatedProfileId != loadedProfileId) gateSession.authenticateProfile(loadedProfileId)
+            }
             val shouldShowProfileGate = profilesLoaded && tv.own.owntv.features.profiles.profileGateRequired(profiles)
             // Keep the pure launch policy in the actual composition path as well as in its unit
             // tests. The policy checks the Room list, active-id membership, and authentication as
@@ -380,10 +409,6 @@ open class MainActivity : ComponentActivity() {
                 }
             }
 
-            // "Refresh on startup" — re-sync sources once the active profile is known.
-            LaunchedEffect(activeProfileId) {
-                if ((activeProfileId ?: -1L) >= 0L) viewModel.checkAutoRefresh(includeStartup = true)
-            }
 
             OwnTVTheme(
                 themeMode = themeMode,
@@ -429,6 +454,8 @@ open class MainActivity : ComponentActivity() {
                         base.fontScale * UiFontScale.factor(fontCustomization.sizePercent),
                     ),
                     LocalUiFontScaleFactor provides UiFontScale.factor(fontCustomization.sizePercent),
+                    LocalTvReadabilityProfile provides tvReadability,
+                    LocalTvReadabilitySetter provides onSetTvReadability,
                     LocalGlass provides glassConfig,
                     LocalBlurredBackdrop provides blurred,
                     LocalBackground provides background,
@@ -480,7 +507,7 @@ open class MainActivity : ComponentActivity() {
                             // Run 2+ (or a single locked profile): "Who's watching?" — choose a profile or add one.
                             // Also opens when the sidebar avatar is single-clicked (switchProfileRequested),
                             // which is the only way to switch when there's a single unpinned profile.
-                            gateRequired && !authenticatedForActiveProfile -> ProfileGate(
+                            gateRequired && !authenticatedForActiveProfile && !reuseEligible -> ProfileGate(
                                 onEnter = { profileId -> gateSession.authenticateProfile(profileId) },
                                 onAddProfile = { gateSession.startAddingProfile() },
                                 modifier = Modifier.fillMaxSize(),

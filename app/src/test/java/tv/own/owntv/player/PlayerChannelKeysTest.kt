@@ -17,4 +17,13 @@ class PlayerChannelKeysTest {
         assertEquals(-1, zapDirection(up = true, swapped))
         assertEquals(1, zapDirection(up = false, swapped))
     }
+
+    @Test
+    fun dpadDownAlwaysAdvancesAndUpAlwaysGoesBack() {
+        assertEquals(1, dpadZapDirection(up = false))
+        assertEquals(-1, dpadZapDirection(up = true))
+        // Physical channel buttons may still follow the user's swap preference.
+        assertEquals(-1, zapDirection(up = true, PlayerRemoteOptions(swapChannelKeys = true)))
+    }
+
 }

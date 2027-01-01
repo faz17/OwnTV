@@ -117,6 +117,9 @@ fun LiveScreen(
     lockedKey: LiveKey? = null,
     /** Guide view (Live TV tool row): opens the TV Guide until an in-place guide exists. */
     onOpenGuide: () -> Unit = {},
+    onEntryHook: (((() -> Boolean)?) -> Unit)? = null,
+    autoFullscreenSeconds: Int = 0,
+    onAutoFullscreenConsumed: () -> Unit = {},
 ) {
     val vm: LiveViewModel = koinViewModel()
     val lockVm: tv.own.owntv.features.categorylock.CategoryLockViewModel = koinViewModel()
@@ -176,7 +179,6 @@ fun LiveScreen(
             vm.refreshNowPlaying(channels.itemSnapshotList.items.filterNotNull())
         }
     }
-    val rowClockMs = rememberMinuteClock()
     // Preview runs only when the player isn't busy (previewEnabled) AND the user hasn't turned it off.
     val effectivePreview = previewEnabled && livePreviewSetting
 
@@ -246,6 +248,8 @@ fun LiveScreen(
         mutableStateOf<Pair<ChannelEntity, tv.own.owntv.core.database.entity.EpgProgrammeEntity>?>(null)
     }
     var contextChannel by remember { mutableStateOf<ChannelEntity?>(null) } // long-press quick menu
+    var sourcePickerFor by remember { mutableStateOf<ChannelEntity?>(null) }
+    val channelVersions: tv.own.owntv.core.live.ChannelVersions = koinInject()
     // Multiview: whether the menu offers it at all, how many tiles the grid has, and the confirmation
     // after a channel is kept (null = nothing to say).
     val liveSettings = koinInject<tv.own.owntv.core.settings.SettingsRepository>()
@@ -341,7 +345,7 @@ fun LiveScreen(
         contextMenuOpen = false
         // A follow-up dialog (rename / match EPG / catch-up / move) grabs focus itself — only restore
         // for plain closes (Cancel, Favourite, Hide, Close). Those dialogs restore on their own close.
-        if (renaming != null || matchingEpg != null || offsettingEpg != null || catchupChannel != null || schedulingChannel != null || enteringMoveMode ||
+        if (sourcePickerFor != null || renaming != null || matchingEpg != null || offsettingEpg != null || catchupChannel != null || schedulingChannel != null || enteringMoveMode ||
             moveItem != null || creatingCategory
         ) return@LaunchedEffect
         restoreToContextRow()
@@ -540,6 +544,22 @@ fun LiveScreen(
             }
         }
     }
+    val latestEntry by androidx.compose.runtime.rememberUpdatedState(newValue = { focusChannelList(); true })
+    DisposableEffect(onEntryHook != null) {
+        onEntryHook?.invoke { latestEntry() }
+        onDispose { onEntryHook?.invoke(null) }
+    }
+    var autoInteraction by remember { mutableIntStateOf(0) }
+    LaunchedEffect(autoFullscreenSeconds, previewEnabled, channelPaneFocused, previewChannel?.id, categoriesOpen, autoInteraction, contextChannel, sourcePickerFor, contextCategory, programmeDetails, catchupDetail, channels.itemCount, externalPlayerOn) {
+        val channel = previewChannel ?: return@LaunchedEffect
+        if (autoFullscreenSeconds <= 0 || !previewEnabled || !channelPaneFocused || categoriesOpen ||
+            contextChannel != null || sourcePickerFor != null || contextCategory != null || programmeDetails != null || catchupDetail != null || externalPlayerOn) return@LaunchedEffect
+        if (channels.itemSnapshotList.items.none { it.id == channel.id }) return@LaunchedEffect
+        delay(autoFullscreenSeconds * 1000L)
+        onAutoFullscreenConsumed()
+        vm.watchFullscreen(channel, channels.itemSnapshotList.items.filterNotNull())
+        onFullscreen()
+    }
     val listPin = rememberListPinFocus(channels.itemCount, firstItemFocus, { revealRow(0) }) { focusChannelList() }
     // Back closes the sheet: one level out, to the current row (or the list's way in when a lock emptied it).
     BackHandler(enabled = categoriesOpen) { categoriesOpen = false; focusListAfterSheet(scope, ::focusCurrentRow, { channelPaneFocused }, ::focusChannelList) }
@@ -598,6 +618,7 @@ fun LiveScreen(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
+            .onPreviewKeyEvent { e -> if (e.type == KeyEventType.KeyDown) autoInteraction++; false }
             .onFocusChanged { if (it.hasFocus) onChildFocused() },
     ) {
         // Horizontal geometry is a fraction of the 1920 design width, so every zoom reflows.
@@ -830,7 +851,6 @@ fun LiveScreen(
                                 }
                                 val parsed = remember(channel.name) { ProviderTags.parse(channel.name) }
                                 LiveStageRow(
-                                    nowMs = rowClockMs,
                                     channel = channel,
                                     name = parsed,
                                     // The channel under the cursor answers from the preview itself, so the row
@@ -1057,6 +1077,7 @@ fun LiveScreen(
             onScheduleRecord = { schedulingChannel = ch; contextChannel = null },
             onDetails = { programmeDay = 0; programmeDetails = ch; contextChannel = null },
             onPlayExternal = { vm.playExternal(ch); contextChannel = null },
+            onPlayFromSource = { sourcePickerFor = ch; contextChannel = null },
             // Only offered once Multiview is switched on. Adding is silent apart from the toast: the
             // grid opens when the user plays a channel, which is the gesture that says "now".
             onAddToMultiview = if (multiviewEnabled) {
@@ -1090,6 +1111,39 @@ fun LiveScreen(
             onRemoveFromCategory = (selectedKey as? LiveKey.Custom)?.takeIf { vm.canRemoveFromCategory(ch, it) }?.let { k -> { vm.removeFromCustomCategory(ch, k); contextChannel = null } },
             onDismiss = { contextChannel = null },
         )
+    }
+
+    sourcePickerFor?.let { channel ->
+        val sourceOptions = remember(channel.id, channel.streamUrl) {
+            val api = vm.dispatcharrDvrApi()
+            val origin = vm.dispatcharrOrigin()
+            val supported = origin != null && (
+                tv.own.owntv.core.dispatcharr.DispatcharrChannelUrls.parseForServer(channel.streamUrl, origin) != null ||
+                tv.own.owntv.core.dispatcharr.DispatcharrXtreamChannelUrls.parseForServer(channel.streamUrl, origin) != null
+            )
+            val remote = if (api != null && supported) tv.own.owntv.player.HudDispatcharrSources(
+                load = { api.sourcesFor(channel.streamUrl) },
+                onPick = { streamId ->
+                    vm.watchFromSource(channel)
+                    vm.switchDispatcharrSource(channel, streamId, waitForActive = true)
+                    sourcePickerFor = null
+                    onFullscreen()
+                },
+                selectActive = true,
+            ) else null
+            tv.own.owntv.player.HudSources(
+                load = { channelVersions.of(channel) },
+                playingId = -1L,
+                onPick = { vm.watchFromSource(it); onFullscreen() },
+                dispatcharr = remote,
+            )
+        }
+        tv.own.owntv.player.SourcesDialog(sourceOptions, onDismiss = {
+            if (sourcePickerFor != null) {
+                sourcePickerFor = null
+                scope.launch { restoreToContextRow() }
+            }
+        })
     }
 
     val scheduledDay = tv.own.owntv.ui.format.rememberBestDateFormatter("EEEMMMd")
@@ -1217,6 +1271,7 @@ private fun ChannelContextMenu(
     onRecord: () -> Unit,
     onScheduleRecord: () -> Unit,
     onPlayExternal: () -> Unit,
+    onPlayFromSource: () -> Unit,
     // Null unless Multiview is switched on: keep this channel for the grid.
     onAddToMultiview: (() -> Unit)?,
     onMove: () -> Unit,
@@ -1250,6 +1305,7 @@ private fun ChannelContextMenu(
         }
         // Always offered, regardless of the Live TV external-player default — this is the per-channel
         // escape hatch for a stream neither in-app engine can open (same as Movies/Series/Downloads).
+        add(MenuAction("play_source", stringResource(R.string.content_play_from_source), OwnTVIcon.EXTERNAL, group = watch, onClick = onPlayFromSource))
         add(MenuAction("play_external", stringResource(R.string.content_play_external_short), OwnTVIcon.EXTERNAL, group = watch, onClick = onPlayExternal))
         add(MenuAction("favourite", if (isFavorite) stringResource(R.string.content_remove_favourite) else stringResource(R.string.content_add_favourite), OwnTVIcon.FAVORITE, group = chan, onClick = onToggleFavorite))
         add(MenuAction("rename", stringResource(R.string.content_rename), OwnTVIcon.PENCIL, group = chan, onClick = onRename))
@@ -1543,7 +1599,7 @@ internal fun EpgOffsetDialog(
     onSet: (Int?) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var minutes by remember { mutableIntStateOf(currentMinutes ?: globalMinutes) }
+    var minutes by remember { mutableStateOf(currentMinutes ?: globalMinutes) }
     val valueFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { tv.own.owntv.ui.components.requestFocusRetrying(valueFocus) }
     tv.own.owntv.ui.stage.StagePopup(
