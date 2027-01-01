@@ -456,7 +456,7 @@ internal fun BottomBar(
         val order = draft ?: savedOrder
         val visible = order.filter { control ->
             when (control) {
-                PlayerControl.GO_LIVE -> onGoToLive != null && onScrubLive != null && (timeshiftOffsetSec ?: 0) > 1
+                PlayerControl.GO_LIVE -> goLive != null
                 PlayerControl.FAVOURITE -> onToggleFavorite != null
                 PlayerControl.CATCH_UP -> onOpenJumpBack != null
                 PlayerControl.PREVIOUS_CHANNEL -> onPreviousChannel != null

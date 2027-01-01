@@ -342,7 +342,6 @@ internal fun EngineToggle(label: String, active: Boolean, toolLabel: String, onC
 @Composable
 internal fun CtrlButton(
     icon: OwnTVIcon,
-    modifier: Modifier = Modifier,
     badge: Int? = null,
     active: Boolean = false,
     // The favourite heart stays coral here instead of taking the accent, so one colour means

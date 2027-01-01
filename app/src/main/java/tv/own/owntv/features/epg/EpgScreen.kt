@@ -69,6 +69,7 @@ import tv.own.owntv.core.i18n.HorizontalDirection
 import tv.own.owntv.core.i18n.arrow
 import tv.own.owntv.core.i18n.horizontalDirection
 import tv.own.owntv.core.live.LiveKey
+import tv.own.owntv.core.settings.SettingsRepository
 import tv.own.owntv.core.model.RecordingStatus
 import tv.own.owntv.features.live.LiveCategories
 import tv.own.owntv.features.live.LiveViewModel
