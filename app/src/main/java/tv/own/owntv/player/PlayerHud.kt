@@ -113,6 +113,7 @@ class HudDispatcharrSources(
     val onPick: (suspend (Int) -> Unit)? = null,
     val unavailable: Boolean = false,
     val selectActive: Boolean = false,
+    val onPrefer: (suspend (Int?) -> tv.own.owntv.core.dispatcharr.DispatcharrApi.ChannelSources)? = null,
 )
 
 class HudSources(

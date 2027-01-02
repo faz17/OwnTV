@@ -1123,6 +1123,7 @@ fun LiveScreen(
             )
             val remote = if (api != null && supported) tv.own.owntv.player.HudDispatcharrSources(
                 load = { api.sourcesFor(channel.streamUrl) },
+                                    onPrefer = { id -> api.preferSource(channel.streamUrl, id) },
                 onPick = { streamId ->
                     vm.watchFromSource(channel)
                     vm.switchDispatcharrSource(channel, streamId, waitForActive = true)

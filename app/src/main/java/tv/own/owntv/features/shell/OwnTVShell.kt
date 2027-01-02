@@ -2207,6 +2207,7 @@ fun OwnTVShell(
                                         tv.own.owntv.core.dispatcharr.DispatcharrXtreamChannelUrls.parseForServer(ch.streamUrl, server) != null
                                 if (supported) tv.own.owntv.player.HudDispatcharrSources(
                                     load = { api.sourcesFor(ch.streamUrl) },
+                                    onPrefer = { id -> api.preferSource(ch.streamUrl, id) },
                                     onPick = { streamId -> liveVm.switchDispatcharrSource(ch, streamId) },
                                 ) else tv.own.owntv.player.HudDispatcharrSources(unavailable = true)
                             }

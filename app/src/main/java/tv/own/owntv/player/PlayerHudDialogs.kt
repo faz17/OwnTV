@@ -349,6 +349,7 @@ internal fun SourcesDialog(sources: HudSources, onDismiss: () -> Unit) {
         value = if (dispatcharr == null) runCatching { sources.load() }.getOrDefault(emptyList())
         else emptyList()
     }
+    var refreshed by remember(dispatcharr) { mutableStateOf<tv.own.owntv.core.dispatcharr.DispatcharrApi.ChannelSources?>(null) }
     val remote by produceState<Result<tv.own.owntv.core.dispatcharr.DispatcharrApi.ChannelSources>?>(
         null, dispatcharr,
     ) {
@@ -356,7 +357,7 @@ internal fun SourcesDialog(sources: HudSources, onDismiss: () -> Unit) {
     }
     if (dispatcharr == null && versions == null) return
     val list = versions.orEmpty()
-    val remoteStreams = remote?.getOrNull()
+    val remoteStreams = refreshed ?: remote?.getOrNull()
     val focus = remember { FocusRequester() }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
@@ -433,11 +434,33 @@ internal fun SourcesDialog(sources: HudSources, onDismiss: () -> Unit) {
                 remoteStreams != null -> items(remoteStreams.streams.size) { index ->
                     val source = remoteStreams.streams[index]
                     val active = source.id == remoteStreams.activeStreamId
+                    val preferred = remoteStreams.streams.firstOrNull()?.id == source.id
+                    val prefer = dispatcharr.onPrefer
+                    val savePreference: () -> Unit = {
+                        if (prefer != null && !preferred && switchingStreamId == null) {
+                            switchingStreamId = source.id
+                            switchError = false
+                            scope.launch {
+                                try { refreshed = prefer(source.id) }
+                                catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                                catch (e: Exception) { switchError = true }
+                                finally { switchingStreamId = null }
+                            }
+                        }
+                    }
                     val quality = remember(source.streamStats) { sourceQuality(source.streamStats) }
                     val provider = source.providerAccountName?.takeIf { it.isNotBlank() }
                         ?: source.providerAccountId?.let { stringResource(R.string.dispatcharr_provider, it) }
                     tv.own.owntv.ui.stage.StagePopupOption(
                         title = source.name,
+                        onLongClick = if (prefer != null && !preferred) savePreference else null,
+                        trailing = { _ ->
+                            if (prefer != null) Text(
+                                if (preferred) "★" else "☆",
+                                color = if (preferred) androidx.compose.ui.graphics.Color(0xFFFFC107) else StageColors.Muted,
+                                style = stageText(24, 700),
+                            )
+                        },
                         badges = listOfNotNull(
                             provider,
                             quality?.resolution,
